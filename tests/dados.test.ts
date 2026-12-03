@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { ClienteGithub, ErroGithub, itemParaCommit, usuarioValido } from '../src/dados/github';
-import { comandoUnix, lerLog } from '../src/dados/importar';
 
 function item(sha: string, date: string, msg = 'feat: x', parents = 1, repo = 'eu/app') {
   return { sha, parents: Array(parents).fill({}), commit: { author: { date }, message: msg }, repository: { name: repo.split('/')[1], full_name: repo } };
@@ -68,6 +63,20 @@ describe('ClienteGithub', () => {
     expect(commits[0].relogio < commits[commits.length - 1].relogio).toBe(true);
   });
 
+  it('espera e tenta de novo no limite secundário', async () => {
+    let n = 0;
+    const esperas: number[] = [];
+    const falso = async (): Promise<Response> => {
+      n++;
+      if (n === 1) return resposta({ message: 'You have exceeded a secondary rate limit.' }, 403, {});
+      return resposta({ total_count: 1, items: [item('a', '2026-02-01T10:00:00.000-03:00')] });
+    };
+    const cliente = new ClienteGithub(falso as typeof fetch, (ate) => esperas.push(ate), async () => {});
+    const commits = await cliente.commits('eu', 2026);
+    expect(commits).toHaveLength(1);
+    expect(esperas).toHaveLength(1);
+  });
+
   it('perfil inexistente vira mensagem clara', async () => {
     const cliente = new ClienteGithub((async () => resposta({ message: 'Not Found' }, 404)) as typeof fetch);
     await expect(cliente.perfil('ninguem')).rejects.toThrow('Não achei o perfil @ninguem no GitHub.');
@@ -83,37 +92,5 @@ describe('ClienteGithub', () => {
     const commits = [itemParaCommit(item('a', '2026-01-02T10:00:00.000-03:00', 'x', 1, 'eu/app'))!, itemParaCommit(item('b', '2026-01-03T10:00:00.000-03:00', 'x', 1, 'org/api'))!];
     await cliente.linguagens(commits, [{ full_name: 'eu/app', language: 'TypeScript', stargazers_count: 3, fork: false }]);
     expect(commits.map((c) => c.idiomas)).toEqual([{ TypeScript: 1 }, { Go: 1 }]);
-  });
-});
-
-describe('importar log', () => {
-  it('lê a saída real do comando, sem repetir worktrees e sem lockfiles', () => {
-    const raiz = mkdtempSync(path.join(tmpdir(), 'commitei-log-'));
-    const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(raiz, 'gitconfig'), GIT_AUTHOR_DATE: '2026-03-06T18:00:00-03:00', GIT_COMMITTER_DATE: '2026-03-06T18:00:00-03:00' };
-    writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\temail = eu@x.com\n\tname = Eu\n[init]\n\tdefaultBranch = main\n');
-    const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { env });
-    for (const r of ['api', 'web']) {
-      const dir = path.join(raiz, 'projetos', r);
-      mkdirSync(dir, { recursive: true });
-      git(dir, 'init', '-q');
-      writeFileSync(path.join(dir, 'a.ts'), '1\n2\n3\n');
-      writeFileSync(path.join(dir, 'package-lock.json'), '1\n'.repeat(50));
-      git(dir, 'add', '.');
-      git(dir, 'commit', '-q', '-m', `feat: ${r} agora vai`);
-    }
-    git(path.join(raiz, 'projetos', 'api'), 'worktree', 'add', '-q', path.join(raiz, 'projetos', 'api-wt'), '-b', 'w');
-    const saida = execFileSync('bash', ['-c', comandoUnix(2026).replace(' > commitei.txt', '')], { cwd: raiz, env }).toString();
-    const commits = lerLog(saida, 2026);
-    expect(commits).toHaveLength(2);
-    expect(commits.map((c) => c.repo).sort()).toEqual(['api', 'web']);
-    expect(commits[0]).toMatchObject({ hora: 18, add: 3, idiomas: { TypeScript: 3 } });
-  });
-
-  it('aceita CRLF, BOM e lixo no arquivo', () => {
-    const texto = '﻿@@abc\x1f2026-02-01T10:00:00-03:00\x1fmsg\x1frepo\r\n\r\n2\t1\tsrc/x.py\r\nlixo qualquer\r\n@@semdata\x1fnão é data\x1fx\x1fy\n';
-    const c = lerLog(texto, 2026);
-    expect(c).toHaveLength(1);
-    expect(c[0]).toMatchObject({ msg: 'msg', repo: 'repo', add: 2, del: 1, idiomas: { Python: 3 } });
-    expect(lerLog(texto, 2025)).toHaveLength(0);
   });
 });

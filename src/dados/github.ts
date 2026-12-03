@@ -83,8 +83,15 @@ export class ClienteGithub {
     private readonly dormir: (ms: number, sinal?: AbortSignal) => Promise<void> = esperar,
   ) {}
 
+  private ultimaBusca = 0;
+
   private async pedir<T>(caminho: string, sinal?: AbortSignal): Promise<T> {
-    for (let tentativa = 0; tentativa < 4; tentativa++) {
+    for (let tentativa = 0; tentativa < 5; tentativa++) {
+      if (caminho.startsWith('/search/')) {
+        const espera = this.ultimaBusca + 1500 - Date.now();
+        if (espera > 0) await this.dormir(espera, sinal);
+        this.ultimaBusca = Date.now();
+      }
       let r: Response;
       try {
         r = await this.buscar(API + caminho, { headers: { Accept: 'application/vnd.github+json' }, signal: sinal });
@@ -96,9 +103,12 @@ export class ClienteGithub {
       if (r.status === 404 || r.status === 422) throw new ErroGithub('nao-encontrado', 'nao-encontrado');
       const restante = r.headers.get('x-ratelimit-remaining');
       const reset = Number(r.headers.get('x-ratelimit-reset'));
-      if ((r.status === 403 || r.status === 429) && (restante === '0' || r.headers.get('retry-after'))) {
+      const corpo = r.status === 403 || r.status === 429 ? await r.text().catch(() => '') : '';
+      // Limite secundário: o GitHub freia rajadas de busca sem zerar a cota.
+      const secundario = /secondary rate limit/i.test(corpo);
+      if ((r.status === 403 || r.status === 429) && (restante === '0' || r.headers.get('retry-after') || secundario)) {
         const retry = Number(r.headers.get('retry-after'));
-        const ate = retry ? Date.now() + retry * 1000 : reset * 1000 + 1000;
+        const ate = retry ? Date.now() + retry * 1000 : secundario ? Date.now() + 30000 * (tentativa + 1) : reset * 1000 + 1000;
         const ms = ate - Date.now();
         if (ms > 5 * 60 * 1000) {
           throw new ErroGithub('O GitHub limitou as consultas da sua rede por um tempo. Tente de novo mais tarde ou use a importação do log.', 'limite');
