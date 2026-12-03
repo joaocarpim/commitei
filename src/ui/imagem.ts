@@ -51,3 +51,42 @@ export function baixarBlob(blob: Blob, nome: string): void {
 export async function copiarPng(svg: string): Promise<void> {
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': paraPng(svg) })]);
 }
+
+// Carrega um cartão como imagem (com a fonte embutida) para desenhar em canvas.
+export function svgParaImagem(svg: string): Promise<HTMLImageElement> {
+  return new Promise((ok, erro) => {
+    const url = URL.createObjectURL(new Blob([svgComFonte(svg)], { type: 'image/svg+xml;charset=utf-8' }));
+    const img = new Image();
+    img.onload = () => { setTimeout(() => ok(img), 60); };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não consegui preparar o cartão.')); };
+    img.src = url;
+  });
+}
+
+// Baixa a foto do GitHub como data URL, para entrar no SVG e no PNG sem depender da rede.
+export async function fotoComoDataUrl(url: string, sinal?: AbortSignal): Promise<string | null> {
+  try {
+    const r = await fetch(url, { signal: sinal, mode: 'cors' });
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(blob.type)) return null;
+    return await new Promise((ok) => {
+      const leitor = new FileReader();
+      leitor.onload = () => ok(typeof leitor.result === 'string' ? leitor.result : null);
+      leitor.onerror = () => ok(null);
+      leitor.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function imagemDe(dataUrl: string | null): Promise<HTMLImageElement | null> {
+  if (!dataUrl) return Promise.resolve(null);
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => ok(null);
+    img.src = dataUrl;
+  });
+}

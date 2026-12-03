@@ -6,7 +6,7 @@ function midiParaHz(n: number): number {
   return 440 * Math.pow(2, (n - 69) / 12);
 }
 
-function agendar(ctx: BaseAudioContext, destino: AudioNode, trilha: Composicao, inicio: number): void {
+export function agendar(ctx: BaseAudioContext, destino: AudioNode, trilha: Composicao, inicio: number): void {
   const spb = 60 / trilha.bpm;
   const ruido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const canal = ruido.getChannelData(0);
@@ -114,13 +114,13 @@ function agendar(ctx: BaseAudioContext, destino: AudioNode, trilha: Composicao, 
   }
 }
 
-function cadeiaMestre(ctx: BaseAudioContext): AudioNode {
+export function cadeiaMestre(ctx: BaseAudioContext, saida: AudioNode = ctx.destination): AudioNode {
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16;
   comp.ratio.value = 4;
   const ganho = ctx.createGain();
   ganho.gain.value = 0.75;
-  comp.connect(ganho).connect(ctx.destination);
+  comp.connect(ganho).connect(saida);
   return comp;
 }
 
