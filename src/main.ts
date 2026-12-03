@@ -91,8 +91,6 @@ const trilhaExemplo = comporTrilha(statsExemplo);
 })();
 
 // ---------- Partitura do exemplo ----------
-const tocadorExemplo = new Tocador(trilhaExemplo);
-let timerPartitura = 0;
 (function partitura(): void {
   const alvo = $('partitura');
   const meses = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -105,28 +103,55 @@ let timerPartitura = 0;
   alvo.innerHTML = html;
 })();
 
-$('ouvir-exemplo').addEventListener('click', async (e) => {
-  const b = e.currentTarget as HTMLButtonElement;
-  if (tocadorExemplo.tocando) {
-    tocadorExemplo.parar();
-    clearInterval(timerPartitura);
-    document.querySelectorAll('#partitura .mes').forEach((m) => m.classList.remove('ativo'));
-    b.textContent = 'Ouvir a trilha do exemplo';
-    return;
-  }
-  try {
-    await tocadorExemplo.tocar();
-    b.textContent = 'Parar';
-    const inicio = performance.now();
-    const compasso = (4 * 60000) / trilhaExemplo.bpm;
-    timerPartitura = window.setInterval(() => {
-      const m = Math.floor((performance.now() - inicio) / compasso) % 12;
-      document.querySelectorAll('#partitura .mes').forEach((el, i) => el.classList.toggle('ativo', i === m));
-    }, 100);
-  } catch (erro) {
-    avisar((erro as Error).message);
-  }
-});
+// ---------- Música de fundo ----------
+// O navegador só deixa tocar som depois de um clique ou tecla: a trilha começa na primeira interação.
+const musica = new Tocador(trilhaExemplo);
+let trilhaAtual = trilhaExemplo;
+let somLigado = (() => { try { return localStorage.getItem('commitei:mudo') !== '1'; } catch { return true; } })();
+let somPausado = false;
+const botaoSom = $<HTMLButtonElement>('som');
+
+function atualizarBotaoSom(): void {
+  const tocando = somLigado && !somPausado && musica.tocando;
+  botaoSom.setAttribute('aria-pressed', String(somLigado));
+  botaoSom.classList.toggle('tocando', tocando);
+  botaoSom.querySelector('.som-texto')!.textContent = somLigado ? (musica.tocando ? trilhaAtual.nome : 'Toque em qualquer lugar') : 'Som desligado';
+  $('ouvir-exemplo').textContent = somLigado && musica.tocando ? 'Desligar a música' : 'Ligar a música';
+}
+
+function ligarSom(ligar: boolean): void {
+  somLigado = ligar;
+  try { localStorage.setItem('commitei:mudo', ligar ? '0' : '1'); } catch { /* sem armazenamento */ }
+  if (ligar) musica.tocar().then(atualizarBotaoSom, (e: Error) => avisar(e.message));
+  else musica.parar();
+  atualizarBotaoSom();
+}
+
+function pausarSom(pausar: boolean): void {
+  somPausado = pausar;
+  if (!somLigado) return;
+  if (pausar) musica.pausar();
+  else void musica.tocar();
+  atualizarBotaoSom();
+}
+
+function trocarTrilha(trilha: Composicao): void {
+  trilhaAtual = trilha;
+  const estava = musica.tocando;
+  musica.trocar(trilha);
+  if (estava && somLigado) void musica.tocar().then(atualizarBotaoSom);
+  atualizarBotaoSom();
+}
+
+const primeiraInteracao = (e: Event): void => {
+  if ((e.target as HTMLElement).closest?.('#som')) return;
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.removeEventListener(ev, primeiraInteracao, true));
+  if (somLigado && !musica.tocando) ligarSom(true);
+};
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, primeiraInteracao, { capture: true, passive: true }));
+botaoSom.addEventListener('click', () => ligarSom(!(somLigado && musica.tocando)));
+$('ouvir-exemplo').addEventListener('click', () => ligarSom(!(somLigado && musica.tocando)));
+atualizarBotaoSom();
 
 // ---------- Estado do resultado ----------
 interface Atual {
@@ -139,13 +164,14 @@ interface Atual {
 let atual: Atual | null = null;
 let cartoes: Cartao[] = [];
 const opcoes: Omit<OpcoesCartao, 'rival'> = { nome: '', mostrarRepos: false, mensagem: 0 };
-let tocador = new Tocador(trilhaExemplo);
 let controle: AbortController | null = null;
 let timerEspera = 0;
 
 const historia = criarHistoria({
   cartoes: () => cartoes,
-  tocador: () => tocador,
+  somLigado: () => somLigado,
+  ligarSom,
+  pausarSom,
   bpm: () => atual?.trilha.bpm ?? 90,
   baixar: (i) => baixar(i),
   avisar,
@@ -199,10 +225,9 @@ function contarAte(el: HTMLElement, alvo: number): void {
 }
 
 function mostrarResultado(stats: Stats, perfil: Perfil | null, rival: Resumo | null = null): void {
-  tocador.parar();
   const trilha = comporTrilha(stats);
   atual = { stats, perfil, trilha, rival };
-  tocador = new Tocador(trilha);
+  trocarTrilha(trilha);
   opcoes.nome = stats.nome;
   opcoes.mensagem = 0;
   $('carregando').hidden = true;
@@ -473,12 +498,66 @@ soltar.addEventListener('drop', (e) => {
   if (f) importar(f);
 });
 
+// ---------- Movimento: batida e rolagem ----------
+(function movimento(): void {
+  const raiz = document.documentElement;
+  const meses = [...document.querySelectorAll<HTMLElement>('#partitura .mes')];
+  const secoes = [...document.querySelectorAll<HTMLElement>('.secao')];
+  const esteira = document.querySelector<HTMLElement>('.esteira');
+  let pulso = 0;
+  let base = 0;
+  let rolagemAlvo = window.scrollY;
+  let rolagem = rolagemAlvo;
+  let velocidade = 0;
+  let mesAnterior = -2;
+  window.addEventListener('scroll', () => { rolagemAlvo = window.scrollY; }, { passive: true });
+  let ultimoQuadro = performance.now();
+  const quadro = (agora: number): void => {
+    const dt = Math.min(250, agora - ultimoQuadro);
+    ultimoQuadro = agora;
+    const e = musica.energia();
+    base += (e - base) * (1 - Math.exp(-dt / 600));
+    const golpe = Math.min(1, Math.max(0, (e - base) * 9));
+    pulso = Math.max(golpe, pulso * Math.exp(-dt / 140));
+    raiz.style.setProperty('--pulso', pulso.toFixed(3));
+    const m = musica.compasso();
+    if (m !== mesAnterior) { meses.forEach((el, i) => el.classList.toggle('ativo', i === m)); mesAnterior = m; }
+    if (!reduzir) {
+      const antes = rolagem;
+      rolagem += (rolagemAlvo - rolagem) * 0.12;
+      velocidade = velocidade * 0.9 + (rolagem - antes) * 0.1;
+      const max = Math.max(1, raiz.scrollHeight - window.innerHeight);
+      raiz.style.setProperty('--rolar', (rolagem / max).toFixed(4));
+      raiz.style.setProperty('--y', rolagem.toFixed(1));
+      raiz.style.setProperty('--vel', Math.max(-40, Math.min(40, velocidade)).toFixed(2));
+      const alto = window.innerHeight;
+      for (const sec of secoes) {
+        const r = sec.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, (alto - r.top) / (alto * 0.7)));
+        sec.style.setProperty('--p', p.toFixed(3));
+      }
+      if (esteira) {
+        const r = esteira.getBoundingClientRect();
+        esteira.style.setProperty('--desloc', ((alto - r.top) * 0.35).toFixed(1));
+      }
+    }
+    requestAnimationFrame(quadro);
+  };
+  requestAnimationFrame(quadro);
+})();
+
 // ---------- Revelar seções ao rolar ----------
 if (!reduzir && 'IntersectionObserver' in window) {
   const obs = new IntersectionObserver((itens) => {
     for (const it of itens) if (it.isIntersecting) { it.target.classList.add('visivel'); obs.unobserve(it.target); }
   }, { threshold: 0.15 });
   document.querySelectorAll('.secao .miolo').forEach((el) => { el.classList.add('revelar'); obs.observe(el); });
+  document.querySelectorAll<HTMLElement>('.destaques li, .comparar tbody tr, details, .regras li').forEach((el, i, todos) => {
+    const irmaos = [...todos].filter((x) => x.parentElement === el.parentElement);
+    el.style.setProperty('--i', String(irmaos.indexOf(el)));
+    el.classList.add('cascata');
+    obs.observe(el);
+  });
 }
 
 // ---------- Link direto: ?u=usuario&vs=outro ----------

@@ -17,6 +17,7 @@
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div class="progresso-rolagem" aria-hidden="true"></div>
 <header class="topo">
   <a class="marca" href="./" aria-label="commitei, início">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24V12m10 12V8m10 16V14" /></svg>
@@ -133,7 +134,8 @@
           <li><strong>O horário vira melodia.</strong> Commit à noite canta uma oitava acima.</li>
           <li><strong>O perfil vira estilo.</strong> A Coruja toca lo-fi em lá menor; O Maratonista, um sprint em mi mixolídio.</li>
         </ul>
-        <button type="button" class="botao" id="ouvir-exemplo">Ouvir a trilha do exemplo</button>
+        <button type="button" class="botao" id="ouvir-exemplo">Ligar a música</button>
+        <p class="nota-trilha">É essa trilha que toca no fundo do site. Quando você abre um perfil, ela vira a trilha daquele perfil.</p>
       </div>
       <div class="partitura" aria-hidden="true" id="partitura"></div>
     </div>
@@ -220,6 +222,10 @@
     <p class="fino">Feito por <a href="https://github.com/joaocarpim">@joaocarpim</a>. Não é afiliado ao GitHub. Fonte Bricolage Grotesque (SIL OFL).</p>
   </div>
 </footer>
+<button type="button" class="som" id="som" aria-pressed="true" aria-label="Ligar ou desligar a música">
+  <span class="som-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <span class="som-texto">Toque em qualquer lugar</span>
+</button>
 <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
 <script type="module" src="./src/main.ts"></script>
 </body>

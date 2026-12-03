@@ -1,11 +1,12 @@
 import type { Cartao } from '../core/tipos';
-import type { Tocador } from './som';
 
 // Modo história: um cartão por vez, em tela cheia, trocando a cada dois compassos da trilha.
 
 export interface OpcoesHistoria {
   cartoes: () => Cartao[];
-  tocador: () => Tocador;
+  somLigado: () => boolean;
+  ligarSom: (ligar: boolean) => void;
+  pausarSom: (pausar: boolean) => void;
   bpm: () => number;
   baixar: (i: number) => Promise<void>;
   avisar: (texto: string) => void;
@@ -37,13 +38,16 @@ export function criarHistoria(o: OpcoesHistoria): { abrir: (inicio: number, comS
   const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let i = 0;
-  let comSom = false;
   let pausado = false;
   let decorrido = 0;
   let ultimo = 0;
   let quadro = 0;
   let foco: Element | null = null;
-  const duracao = (): number => (comSom ? (8 * 60000) / o.bpm() : 5200);
+  const duracao = (): number => (o.somLigado() ? (8 * 60000) / o.bpm() : 5200);
+
+  function rotuloSom(): void {
+    botao('som').textContent = o.somLigado() ? 'Sem som' : 'Com trilha';
+  }
 
   function mostrar(novo: number): void {
     const cartoes = o.cartoes();
@@ -69,32 +73,24 @@ export function criarHistoria(o: OpcoesHistoria): { abrir: (inicio: number, comS
     quadro = requestAnimationFrame(passo);
   }
 
-  function ligarSom(): void {
-    o.tocador().tocar().catch((e: Error) => o.avisar(e.message));
-  }
-
   function pausar(valor: boolean): void {
     pausado = valor;
     botao('pausar').textContent = pausado ? 'Continuar' : 'Pausar';
-    if (comSom) {
-      if (pausado) o.tocador().pausar();
-      else ligarSom();
-    }
+    o.pausarSom(pausado);
   }
 
   function abrir(inicio: number, tocar: boolean): void {
     foco = document.activeElement;
     caixa.hidden = false;
     document.body.classList.add('travado');
-    comSom = tocar;
-    botao('som').textContent = comSom ? 'Sem som' : 'Com trilha';
+    if (tocar) o.ligarSom(true);
+    rotuloSom();
     pausado = false;
     botao('pausar').textContent = 'Pausar';
     mostrar(inicio);
     ultimo = 0;
     cancelAnimationFrame(quadro);
     quadro = requestAnimationFrame(passo);
-    if (comSom) ligarSom();
     botao('fechar').focus();
   }
 
@@ -102,7 +98,7 @@ export function criarHistoria(o: OpcoesHistoria): { abrir: (inicio: number, comS
     caixa.hidden = true;
     document.body.classList.remove('travado');
     cancelAnimationFrame(quadro);
-    o.tocador().parar();
+    if (pausado) o.pausarSom(false);
     if (foco instanceof HTMLElement) foco.focus();
   }
 
@@ -110,11 +106,9 @@ export function criarHistoria(o: OpcoesHistoria): { abrir: (inicio: number, comS
   caixa.querySelector('.h-prox')!.addEventListener('click', () => { if (i < o.cartoes().length - 1) mostrar(i + 1); });
   botao('pausar').addEventListener('click', () => pausar(!pausado));
   botao('som').addEventListener('click', () => {
-    comSom = !comSom;
-    botao('som').textContent = comSom ? 'Sem som' : 'Com trilha';
+    o.ligarSom(!o.somLigado());
+    rotuloSom();
     decorrido = 0;
-    if (comSom) ligarSom();
-    else o.tocador().parar();
   });
   botao('baixar').addEventListener('click', (e) => {
     const b = e.currentTarget as HTMLButtonElement;
