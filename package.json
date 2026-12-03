@@ -1,7 +1,7 @@
 {
   "name": "commitei",
   "version": "0.2.0",
-  "description": "O Wrapped do seu ano de código. Roda na sua máquina, lê o git de todos os seus projetos (inclusive os privados) e gera cartões prontos para postar.",
+  "description": "O Wrapped do seu ano de código, feito na sua máquina: cartões, história com trilha musical e versus, a partir do git de todos os seus projetos (inclusive os privados).",
   "type": "module",
   "bin": {
     "commitei": "bin/commitei.js"
@@ -24,12 +24,19 @@
   "keywords": [
     "git",
     "wrapped",
+    "git-wrapped",
+    "github-wrapped",
     "year-in-review",
-    "commits",
     "retrospectiva",
+    "commits",
     "cli",
+    "npx",
     "privacidade",
-    "pt-br"
+    "local-first",
+    "pt-br",
+    "brasil",
+    "developer-tools",
+    "git-stats"
   ],
   "license": "MIT",
   "homepage": "https://joaocarpim.github.io/commitei/",
