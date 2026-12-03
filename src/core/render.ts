@@ -3,44 +3,44 @@ import type { Cartao, OpcoesCartao, Resumo, Stats } from './tipos';
 
 // Cartões 4:5 (1080x1350). Tudo é SVG com texto escapado: cabe em página, PNG e teste.
 
-const L = 1080;
-const A = 1350;
-const M = 84;
-const LARG = L - M * 2;
+export const L = 1080;
+export const A = 1350;
+export const M = 84;
+export const LARG = L - M * 2;
 const FONTE = "'Bricolage Grotesque','Segoe UI','Helvetica Neue',Arial,sans-serif";
 
-const COR = {
+export const COR = {
   cobalto: '#2336F0', ouro: '#FFC529', pinho: '#0F5B46', gelo: '#EEF1F6',
   rosa: '#FF3E8E', violeta: '#6D3BF2', tangerina: '#FF6A2B', tinta: '#15152B', branco: '#FFFFFF',
 };
 
-function esc(s: unknown): string {
+export function esc(s: unknown): string {
   return String(s)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u2028\u2029]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function fmt(n: number): string {
+export function fmt(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-function pad(n: number): string {
+export function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-interface OpcoesTexto { size?: number; peso?: number; cor?: string; anc?: 'start' | 'middle' | 'end'; ls?: number; op?: number }
+export interface OpcoesTexto { size?: number; peso?: number; cor?: string; anc?: 'start' | 'middle' | 'end'; ls?: number; op?: number }
 
-function t(x: number, y: number, s: unknown, { size = 48, peso = 500, cor = COR.branco, anc = 'start', ls = 0, op = 1 }: OpcoesTexto = {}): string {
+export function t(x: number, y: number, s: unknown, { size = 48, peso = 500, cor = COR.branco, anc = 'start', ls = 0, op = 1 }: OpcoesTexto = {}): string {
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${peso}" fill="${cor}" text-anchor="${anc}" letter-spacing="${ls}"${op < 1 ? ` opacity="${op}"` : ''}>${esc(s)}</text>`;
 }
 
 // Tamanho em que o texto cabe na largura (estimativa: a fonte é larga nos pesos altos).
-function ajustar(texto: unknown, largura: number, maximo: number, fator = 0.58): number {
+export function ajustar(texto: unknown, largura: number, maximo: number, fator = 0.58): number {
   return Math.min(maximo, largura / (Math.max(1, String(texto).length) * fator));
 }
 
-function quebrar(texto: unknown, tamanho: number, largura = LARG, fator = 0.52): string[] {
+export function quebrar(texto: unknown, tamanho: number, largura = LARG, fator = 0.52): string[] {
   const max = Math.max(8, Math.floor(largura / (tamanho * fator)));
   const linhas: string[] = [];
   let atual = '';
@@ -58,11 +58,11 @@ function quebrar(texto: unknown, tamanho: number, largura = LARG, fator = 0.52):
   return linhas;
 }
 
-function bloco(linhas: string[], x: number, y: number, passo: number, opcoes: OpcoesTexto): string {
+export function bloco(linhas: string[], x: number, y: number, passo: number, opcoes: OpcoesTexto): string {
   return linhas.map((l, i) => t(x, y + i * passo, l, opcoes)).join('');
 }
 
-function moldura(id: string, titulo: string, bg: string, fg: string, corpo: string): Cartao {
+export function moldura(id: string, titulo: string, bg: string, fg: string, corpo: string): Cartao {
   const rodape =
     t(M, 1272, 'commitei', { size: 42, peso: 800, cor: fg }) +
     t(L - M, 1272, 'joaocarpim.github.io/commitei', { size: 30, peso: 500, cor: fg, anc: 'end', op: 0.75 });
