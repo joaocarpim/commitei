@@ -6,19 +6,22 @@ import type { Stats } from './tipos';
 
 interface Trilha { nome: string; tom: string; raiz: number; escala: number[]; acordes: number[][]; bpm: [number, number]; timbre: OscillatorType }
 
-export interface EventoMusical { tipo: 'acorde' | 'baixo' | 'bumbo' | 'caixa' | 'chimbal' | 'melodia'; t: number; dur: number; nota: number; vel: number }
+export interface EventoMusical { tipo: 'acorde' | 'baixo' | 'bumbo' | 'caixa' | 'palma' | 'chimbal' | 'arpejo' | 'melodia'; t: number; dur: number; nota: number; vel: number }
 
 export interface Composicao { perfil: string; nome: string; tom: string; bpm: number; timbre: OscillatorType; batidas: number; segundos: number; eventos: EventoMusical[] }
 
+// Progressões de pop nostálgico (I–V–vi–IV e parentes), no clima de retrospectiva.
+const MAIOR = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]];
+const MENOR = [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]];
 const TRILHAS: Record<string, Trilha> = {
-  coruja: { nome: 'lo-fi de madrugada', tom: 'lá menor', raiz: 57, escala: [0, 3, 5, 7, 10], acordes: [[0, 3, 7], [-4, 0, 3], [-9, -5, 0], [-2, 2, 5]], bpm: [78, 92], timbre: 'triangle' },
-  madrugador: { nome: 'manhã de café passado', tom: 'dó maior', raiz: 60, escala: [0, 2, 4, 7, 9], acordes: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], bpm: [100, 112], timbre: 'square' },
-  plantonista: { nome: 'plantão de domingo', tom: 'ré dórico', raiz: 62, escala: [0, 2, 3, 7, 9], acordes: [[0, 3, 7], [-2, 2, 5], [-7, -3, 0], [-5, -2, 2]], bpm: [88, 98], timbre: 'triangle' },
-  maratonista: { nome: 'sprint sem fim', tom: 'mi mixolídio', raiz: 64, escala: [0, 2, 4, 7, 10], acordes: [[0, 4, 7], [-2, 2, 5], [-7, -3, 0], [-5, -1, 2]], bpm: [108, 122], timbre: 'square' },
-  faxineiro: { nome: 'refatoração tranquila', tom: 'sol menor', raiz: 55, escala: [0, 3, 5, 7, 10], acordes: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bpm: [84, 94], timbre: 'sine' },
-  rajada: { nome: 'deploy em rajada', tom: 'si menor', raiz: 59, escala: [0, 3, 5, 7, 10], acordes: [[0, 3, 7], [-4, 0, 3], [-9, -5, 0], [-2, 2, 5]], bpm: [116, 128], timbre: 'sawtooth' },
-  expediente: { nome: 'das nove às seis', tom: 'fá maior', raiz: 65, escala: [0, 2, 4, 7, 9], acordes: [[0, 4, 7], [-7, -3, 0], [-3, 0, 4], [-5, -1, 2]], bpm: [92, 102], timbre: 'triangle' },
-  constante: { nome: 'ritmo de cruzeiro', tom: 'sol maior', raiz: 55, escala: [0, 2, 4, 7, 9], acordes: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], bpm: [90, 100], timbre: 'triangle' },
+  coruja: { nome: 'synthwave de madrugada', tom: 'lá menor', raiz: 57, escala: [0, 3, 5, 7, 10], acordes: MENOR, bpm: [100, 110], timbre: 'triangle' },
+  madrugador: { nome: 'manhã de café passado', tom: 'dó maior', raiz: 60, escala: [0, 2, 4, 7, 9], acordes: MAIOR, bpm: [114, 122], timbre: 'square' },
+  plantonista: { nome: 'plantão de domingo', tom: 'ré menor', raiz: 62, escala: [0, 2, 3, 7, 9], acordes: MENOR, bpm: [108, 116], timbre: 'triangle' },
+  maratonista: { nome: 'sprint sem fim', tom: 'mi maior', raiz: 64, escala: [0, 2, 4, 7, 9], acordes: MAIOR, bpm: [122, 128], timbre: 'square' },
+  faxineiro: { nome: 'refatoração com groove', tom: 'sol menor', raiz: 55, escala: [0, 3, 5, 7, 10], acordes: MENOR, bpm: [104, 112], timbre: 'triangle' },
+  rajada: { nome: 'deploy em rajada', tom: 'si menor', raiz: 59, escala: [0, 3, 5, 7, 10], acordes: MENOR, bpm: [124, 132], timbre: 'sawtooth' },
+  expediente: { nome: 'das nove às seis', tom: 'fá maior', raiz: 65, escala: [0, 2, 4, 7, 9], acordes: MAIOR, bpm: [110, 118], timbre: 'triangle' },
+  constante: { nome: 'ritmo de cruzeiro', tom: 'sol maior', raiz: 55, escala: [0, 2, 4, 7, 9], acordes: MAIOR, bpm: [106, 116], timbre: 'triangle' },
 };
 
 function geradorTrilha(semente: number): () => number {
@@ -63,16 +66,20 @@ export function comporTrilha(s: Pick<Stats, 'persona' | 'mediaPorDiaAtivo' | 'to
     for (const intervalo of acorde) add('acorde', base, 4, trilha.raiz + intervalo - 12, 0.18 + intensidade * 0.1);
     if (!meses[m]) continue;
 
-    add('baixo', base, 1.5, trilha.raiz + acorde[0] - 24, 0.7);
-    add('baixo', base + 2, 1.5, trilha.raiz + acorde[0] - 24 + (r() < 0.5 ? 7 : 0), 0.6);
-    add('bumbo', base, 0.5, 0, 0.9);
-    add('bumbo', base + 2, 0.5, 0, 0.8);
-    if (intensidade > 0.6) add('bumbo', base + 2.5, 0.5, 0, 0.55);
-    add('caixa', base + 1, 0.25, 0, 0.55);
-    add('caixa', base + 3, 0.25, 0, 0.6);
-    for (let i = 0; i < 8; i++) {
-      if (r() < 0.35 + intensidade * 0.6) add('chimbal', base + i * 0.5, 0.1, 0, i % 2 ? 0.25 : 0.4);
-    }
+    // Baixo pulsando em colcheias, alternando a oitava.
+    for (let k = 0; k < 8; k++) add('baixo', base + k * 0.5, 0.4, trilha.raiz + acorde[0] - 24 + (k % 2 ? 12 : 0), k % 2 ? 0.45 : 0.7);
+    // Bumbo em todos os tempos, palmas e caixa no 2 e no 4, chimbal no contratempo.
+    for (let k = 0; k < 4; k++) add('bumbo', base + k, 0.5, 0, k === 0 ? 1 : 0.85);
+    add('caixa', base + 1, 0.25, 0, 0.5);
+    add('caixa', base + 3, 0.25, 0, 0.55);
+    add('palma', base + 1, 0.25, 0, 0.6);
+    add('palma', base + 3, 0.25, 0, 0.65);
+    for (let k = 0; k < 4; k++) add('chimbal', base + k + 0.5, 0.15, 0, 0.5);
+    if (intensidade > 0.35) for (let k = 0; k < 8; k++) if (r() < intensidade) add('chimbal', base + k * 0.5 + 0.25, 0.06, 0, 0.18);
+    // Arpejo em semicolcheias: quanto mais commits no mês, mais denso.
+    const arp = [acorde[0], acorde[1], acorde[2], acorde[1] + 12, acorde[2] + 12, acorde[1] + 12, acorde[2], acorde[1]];
+    const passo = intensidade > 0.5 ? 0.25 : 0.5;
+    for (let k = 0; k * passo < 4; k++) add('arpejo', base + k * passo, passo * 0.9, trilha.raiz + arp[k % arp.length], 0.3 + intensidade * 0.25);
 
     // Melodia: 1 a 8 notas, proporcional aos commits do mês.
     const quantas = Math.max(1, Math.round(intensidade * 8));

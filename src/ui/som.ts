@@ -15,6 +15,25 @@ function agendar(ctx: BaseAudioContext, destino: AudioNode, trilha: Composicao, 
   filtroMelodia.type = 'lowpass';
   filtroMelodia.frequency.value = trilha.perfil === 'coruja' ? 1800 : 3200;
   filtroMelodia.connect(destino);
+  // Eco em colcheia pontuada, o timbre clássico de synth dos anos 80.
+  const eco = ctx.createDelay(2);
+  eco.delayTime.value = spb * 0.75;
+  const retorno = ctx.createGain();
+  retorno.gain.value = 0.32;
+  const saidaEco = ctx.createGain();
+  saidaEco.gain.value = 0.35;
+  eco.connect(retorno).connect(eco);
+  eco.connect(saidaEco).connect(destino);
+  const filtroArp = ctx.createBiquadFilter();
+  filtroArp.type = 'lowpass';
+  filtroArp.frequency.value = 2400;
+  filtroArp.Q.value = 4;
+  filtroArp.connect(destino);
+  filtroArp.connect(eco);
+  filtroMelodia.connect(eco);
+  // Acordes passam por um ganho que "respira" a cada bumbo.
+  const pad = ctx.createGain();
+  pad.connect(destino);
 
   const env = (g: GainNode, t0: number, ataque: number, pico: number, fim: number): void => {
     g.gain.setValueAtTime(0.0001, t0);
@@ -54,14 +73,26 @@ function agendar(ctx: BaseAudioContext, destino: AudioNode, trilha: Composicao, 
         osc(trilha.timbre, midiParaHz(ev.nota), t0, t1 + 0.15, g * ev.vel * 2, filtroMelodia);
         break;
       }
-      case 'acorde':
-        osc('triangle', midiParaHz(ev.nota), t0, t1, 0.2 * ev.vel, destino);
-        osc('sine', midiParaHz(ev.nota) * 1.003, t0, t1, 0.12 * ev.vel, destino);
+      case 'acorde': {
+        const o1 = osc('sawtooth', midiParaHz(ev.nota), t0, t1, 0.06 * ev.vel, pad);
+        const o2 = osc('sawtooth', midiParaHz(ev.nota), t0, t1, 0.06 * ev.vel, pad);
+        o1.detune.value = -9;
+        o2.detune.value = 9;
+        osc('triangle', midiParaHz(ev.nota), t0, t1, 0.14 * ev.vel, pad);
+        break;
+      }
+      case 'arpejo':
+        osc('square', midiParaHz(ev.nota), t0, t0 + Math.min(0.22, ev.dur * spb), 0.05 * ev.vel * 2, filtroArp);
+        break;
+      case 'palma':
+        for (let k = 0; k < 3; k++) barulho(t0 + k * 0.011, 0.04 + k * 0.03, 'bandpass', 1300, 0.28 * ev.vel);
         break;
       case 'baixo':
         osc('sine', midiParaHz(ev.nota), t0, t1, 0.42 * ev.vel, destino);
         break;
       case 'bumbo': {
+        pad.gain.setValueAtTime(0.35, t0);
+        pad.gain.linearRampToValueAtTime(1, t0 + spb * 0.6);
         const o = ctx.createOscillator();
         const g = ctx.createGain();
         o.frequency.setValueAtTime(150, t0);
@@ -97,7 +128,10 @@ export class Tocador {
   private ctx: AudioContext | null = null;
   private proxima = 0;
   private timer = 0;
+  private inicio = 0;
   private mestre: AudioNode | null = null;
+  private analisador: AnalyserNode | null = null;
+  private amostras: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(0));
 
   constructor(private trilha: Composicao) {}
 
@@ -116,8 +150,14 @@ export class Tocador {
       if (!Ctx) throw new Error('Seu navegador não toca áudio gerado.');
       const ctx = new Ctx();
       this.ctx = ctx;
-      this.mestre = cadeiaMestre(ctx);
+      const mestre = cadeiaMestre(ctx);
+      this.analisador = ctx.createAnalyser();
+      this.analisador.fftSize = 256;
+      this.amostras = new Uint8Array(new ArrayBuffer(this.analisador.frequencyBinCount));
+      (mestre as DynamicsCompressorNode).connect(this.analisador);
+      this.mestre = mestre;
       this.proxima = ctx.currentTime + 0.12;
+      this.inicio = this.proxima;
       const encher = (): void => {
         if (!this.ctx || !this.mestre) return;
         while (this.proxima < this.ctx.currentTime + 3) {
@@ -129,6 +169,22 @@ export class Tocador {
       this.timer = window.setInterval(encher, 1000);
     }
     await this.ctx.resume();
+  }
+
+  /** Energia dos graves agora, de 0 a 1, para as animações seguirem a batida. */
+  energia(): number {
+    if (!this.analisador || !this.ctx || this.ctx.state !== 'running') return 0;
+    this.analisador.getByteFrequencyData(this.amostras);
+    let soma = 0;
+    for (let i = 1; i < 6; i++) soma += this.amostras[i];
+    return Math.min(1, soma / (5 * 255));
+  }
+
+  /** Em que compasso (mês) a música está, de 0 a 11. */
+  compasso(): number {
+    if (!this.ctx || this.ctx.state !== 'running') return -1;
+    const decorrido = Math.max(0, this.ctx.currentTime - this.inicio) % this.trilha.segundos;
+    return Math.floor(decorrido / (this.trilha.segundos / 12));
   }
 
   pausar(): void {

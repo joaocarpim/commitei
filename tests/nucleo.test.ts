@@ -94,7 +94,10 @@ describe('trilha', () => {
   it('é determinística e segue os meses', () => {
     expect(comporTrilha(s)).toEqual(a);
     expect(a.batidas).toBe(48);
-    expect(a.nome).toBe('lo-fi de madrugada');
+    expect(a.nome).toBe('synthwave de madrugada');
+    expect(a.bpm).toBeGreaterThanOrEqual(100);
+    expect(a.eventos.some((e) => e.tipo === 'arpejo')).toBe(true);
+    expect(a.eventos.filter((e) => e.tipo === 'bumbo' && e.t < 4)).toHaveLength(4);
     const dezembro = a.eventos.filter((e) => e.t >= 44);
     expect(dezembro.length).toBeGreaterThan(0);
     expect(dezembro.every((e) => e.tipo === 'acorde')).toBe(true);
