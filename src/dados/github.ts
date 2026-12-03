@@ -21,7 +21,7 @@ export interface Progresso {
 }
 
 export class ErroGithub extends Error {
-  constructor(message: string, readonly tipo: 'nao-encontrado' | 'limite' | 'rede' | 'outro') {
+  constructor(message: string, readonly tipo: 'nao-encontrado' | 'limite' | 'rede' | 'sessao' | 'outro') {
     super(message);
   }
 }
@@ -30,7 +30,7 @@ interface ItemBusca {
   sha: string;
   parents: unknown[];
   commit: { author: { date: string }; message: string };
-  repository: { name: string; full_name: string };
+  repository: { name: string; full_name: string; private?: boolean };
 }
 
 interface RespostaBusca {
@@ -58,7 +58,7 @@ export function usuarioValido(texto: string): string | null {
   return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(u) ? u : null;
 }
 
-export function itemParaCommit(item: ItemBusca): Commit | null {
+export function itemParaCommit(item: ItemBusca, nomeDoRepo?: string): Commit | null {
   if (item.parents.length > 1) return null; // merge
   const iso = item.commit.author.date;
   const relogio = iso.slice(0, 19);
@@ -72,7 +72,7 @@ export function itemParaCommit(item: ItemBusca): Commit | null {
     add: 0,
     del: 0,
     idiomas: {},
-    repo: item.repository.full_name,
+    repo: nomeDoRepo ?? item.repository.full_name,
   };
 }
 
@@ -81,25 +81,44 @@ export class ClienteGithub {
     private readonly buscar: Buscador = (...a) => fetch(...a),
     private readonly aoEsperar: (ate: number) => void = () => {},
     private readonly dormir: (ms: number, sinal?: AbortSignal) => Promise<void> = esperar,
+    private readonly token: string | null = null,
   ) {}
 
   private ultimaBusca = 0;
+  // Repositórios privados entram nas contas com um apelido ("privado-1"): o nome real nunca vai para os cartões.
+  private readonly apelidos = new Map<string, string>();
+  private readonly reais = new Map<string, string>();
+
+  private apelidar(item: ItemBusca): string {
+    const real = item.repository.full_name;
+    if (!item.repository.private) return real;
+    let a = this.apelidos.get(real);
+    if (!a) {
+      a = `privado-${this.apelidos.size + 1}`;
+      this.apelidos.set(real, a);
+      this.reais.set(a, real);
+    }
+    return a;
+  }
 
   private async pedir<T>(caminho: string, sinal?: AbortSignal): Promise<T> {
     for (let tentativa = 0; tentativa < 5; tentativa++) {
       if (caminho.startsWith('/search/')) {
-        const espera = this.ultimaBusca + 1500 - Date.now();
+        const espera = this.ultimaBusca + (this.token ? 2100 : 1500) - Date.now();
         if (espera > 0) await this.dormir(espera, sinal);
         this.ultimaBusca = Date.now();
       }
       let r: Response;
       try {
-        r = await this.buscar(API + caminho, { headers: { Accept: 'application/vnd.github+json' }, signal: sinal });
+        const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
+        if (this.token) headers.Authorization = `Bearer ${this.token}`;
+        r = await this.buscar(API + caminho, { headers, signal: sinal });
       } catch (e) {
         if ((e as Error).name === 'AbortError') throw e;
         throw new ErroGithub('Não consegui falar com o GitHub. Confira a sua conexão.', 'rede');
       }
       if (r.ok) return (await r.json()) as T;
+      if (r.status === 401 && this.token) throw new ErroGithub('A sua sessão do GitHub expirou. Entre de novo.', 'sessao');
       if (r.status === 404 || r.status === 422) throw new ErroGithub('nao-encontrado', 'nao-encontrado');
       const restante = r.headers.get('x-ratelimit-remaining');
       const reset = Number(r.headers.get('x-ratelimit-reset'));
@@ -122,7 +141,7 @@ export class ClienteGithub {
     throw new ErroGithub('O GitHub continuou recusando as consultas. Tente de novo em alguns minutos.', 'limite');
   }
 
-  async perfil(usuario: string, sinal?: AbortSignal): Promise<{ perfil: Perfil; repos: Repo[] }> {
+  async perfil(usuario: string, sinal?: AbortSignal, proprio = false): Promise<{ perfil: Perfil; repos: Repo[] }> {
     let u: { login: string; name: string | null; avatar_url: string };
     try {
       u = await this.pedir(`/users/${encodeURIComponent(usuario)}`, sinal);
@@ -132,7 +151,10 @@ export class ClienteGithub {
     }
     let repos: Repo[] = [];
     try {
-      repos = await this.pedir<Repo[]>(`/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`, sinal);
+      repos = await this.pedir<Repo[]>(
+        proprio && this.token ? '/user/repos?per_page=100&sort=pushed&affiliation=owner' : `/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`,
+        sinal,
+      );
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
     }
@@ -140,7 +162,7 @@ export class ClienteGithub {
     return { perfil: { usuario: u.login, nome: u.name || u.login, avatar: u.avatar_url, estrelas }, repos };
   }
 
-  async commits(usuario: string, ano: number, aoProgresso: (p: Progresso) => void = () => {}, sinal?: AbortSignal): Promise<Commit[]> {
+  async commits(usuario: string, ano: number, aoProgresso: (p: Progresso) => void = () => {}, sinal?: AbortSignal, privados = false): Promise<Commit[]> {
     const porHash = new Map<string, Commit>();
     let fim = `${ano}-12-31`;
     let total = 0;
@@ -149,7 +171,8 @@ export class ClienteGithub {
       let pagina = 1;
       let cheia = false;
       for (; pagina <= 10; pagina++) {
-        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}`);
+        // Sem permissão de privados, só entra o que é público (mesmo logado, para não expor repositórios de colegas).
+        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}${privados && this.token ? '' : this.token ? ' is:public' : ''}`);
         let r: RespostaBusca;
         try {
           r = await this.pedir<RespostaBusca>(`/search/commits?q=${q}&sort=author-date&order=desc&per_page=100&page=${pagina}`, sinal);
@@ -159,7 +182,7 @@ export class ClienteGithub {
         }
         if (rodada === 0 && pagina === 1) total = r.total_count;
         for (const item of r.items) {
-          const c = itemParaCommit(item);
+          const c = itemParaCommit(item, this.apelidar(item));
           if (c && c.data.startsWith(`${ano}-`)) porHash.set(c.hash, c);
           const d = item.commit.author.date.slice(0, 10);
           if (!maisAntiga || d < maisAntiga) maisAntiga = d;
@@ -181,20 +204,21 @@ export class ClienteGithub {
     const contagem = new Map<string, number>();
     for (const c of commits) contagem.set(c.repo, (contagem.get(c.repo) || 0) + 1);
     const faltam = [...contagem.entries()]
-      .filter(([nome]) => !conhecidas.has(nome.toLowerCase()))
+      .filter(([nome]) => !conhecidas.has((this.reais.get(nome) ?? nome).toLowerCase()))
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
     for (const [nome] of faltam) {
       try {
-        const r = await this.pedir<Repo>(`/repos/${nome}`, sinal);
-        conhecidas.set(nome.toLowerCase(), r.language);
+        const real = this.reais.get(nome) ?? nome;
+        const r = await this.pedir<Repo>(`/repos/${real}`, sinal);
+        conhecidas.set(real.toLowerCase(), r.language);
       } catch (e) {
         if ((e as Error).name === 'AbortError') throw e;
-        conhecidas.set(nome.toLowerCase(), null);
+        conhecidas.set((this.reais.get(nome) ?? nome).toLowerCase(), null);
       }
     }
     for (const c of commits) {
-      const lang = conhecidas.get(c.repo.toLowerCase());
+      const lang = conhecidas.get((this.reais.get(c.repo) ?? c.repo).toLowerCase());
       if (lang) c.idiomas = { [lang]: 1 };
     }
   }

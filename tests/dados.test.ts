@@ -94,3 +94,40 @@ describe('ClienteGithub', () => {
     expect(commits.map((c) => c.idiomas)).toEqual([{ TypeScript: 1 }, { Go: 1 }]);
   });
 });
+
+describe('login e repositórios privados', () => {
+  const itemPrivado = (sha: string, repo: string) => ({ ...item(sha, '2026-03-01T10:00:00.000-03:00', 'x', 1, repo), repository: { name: repo.split('/')[1], full_name: repo, private: true } });
+
+  it('manda o token e troca o nome de repositório privado por apelido', async () => {
+    const vistos: { url: string; auth: string | null }[] = [];
+    const cliente = new ClienteGithub(
+      (async (url: string, init?: RequestInit) => {
+        vistos.push({ url, auth: new Headers(init?.headers).get('authorization') });
+        return resposta({ total_count: 2, items: [itemPrivado('a', 'empresa/segredo'), item('b', '2026-03-02T10:00:00.000-03:00', 'y', 1, 'eu/publico')] });
+      }) as typeof fetch,
+      () => {},
+      async () => {},
+      'tok123',
+    );
+    const commits = await cliente.commits('eu', 2026, () => {}, undefined, true);
+    expect(vistos[0].auth).toBe('Bearer tok123');
+    expect(decodeURIComponent(vistos[0].url)).not.toContain('is:public');
+    expect(commits.map((c) => c.repo).sort()).toEqual(['eu/publico', 'privado-1']);
+    expect(JSON.stringify(commits)).not.toContain('segredo');
+  });
+
+  it('logado, perfis de outras pessoas só entram com repositórios públicos', async () => {
+    const urls: string[] = [];
+    const cliente = new ClienteGithub(
+      (async (url: string) => { urls.push(decodeURIComponent(url)); return resposta({ total_count: 0, items: [] }); }) as typeof fetch,
+      () => {}, async () => {}, 'tok123',
+    );
+    await cliente.commits('colega', 2026, () => {}, undefined, false);
+    expect(urls[0]).toContain('is:public');
+  });
+
+  it('avisa quando a sessão expirou', async () => {
+    const cliente = new ClienteGithub((async () => resposta({}, 401)) as typeof fetch, () => {}, async () => {}, 'velho');
+    await expect(cliente.commits('eu', 2026, () => {}, undefined, true)).rejects.toMatchObject({ tipo: 'sessao' });
+  });
+});

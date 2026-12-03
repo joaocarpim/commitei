@@ -6,6 +6,7 @@
   "functions": {
     "api/perfil.js": { "maxDuration": 60 },
     "api/selo.js": { "maxDuration": 60 },
+    "api/entrar.js": { "maxDuration": 15 },
     "api/compartilhar.js": { "maxDuration": 60 },
     "api/og.js": { "maxDuration": 60, "includeFiles": "api/fontes/**" }
   },

@@ -117,7 +117,7 @@ function usuarioValido(texto) {
   const u = texto.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\/.*$/, "");
   return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(u) ? u : null;
 }
-function itemParaCommit(item) {
+function itemParaCommit(item, nomeDoRepo) {
   if (item.parents.length > 1) return null;
   const iso = item.commit.author.date;
   const relogio = iso.slice(0, 19);
@@ -131,35 +131,54 @@ function itemParaCommit(item) {
     add: 0,
     del: 0,
     idiomas: {},
-    repo: item.repository.full_name
+    repo: nomeDoRepo ?? item.repository.full_name
   };
 }
 var ClienteGithub = class {
   constructor(buscar = (...a) => fetch(...a), aoEsperar = () => {
-  }, dormir = esperar) {
+  }, dormir = esperar, token = null) {
     this.buscar = buscar;
     this.aoEsperar = aoEsperar;
     this.dormir = dormir;
+    this.token = token;
   }
   buscar;
   aoEsperar;
   dormir;
+  token;
   ultimaBusca = 0;
+  // Repositórios privados entram nas contas com um apelido ("privado-1"): o nome real nunca vai para os cartões.
+  apelidos = /* @__PURE__ */ new Map();
+  reais = /* @__PURE__ */ new Map();
+  apelidar(item) {
+    const real = item.repository.full_name;
+    if (!item.repository.private) return real;
+    let a = this.apelidos.get(real);
+    if (!a) {
+      a = `privado-${this.apelidos.size + 1}`;
+      this.apelidos.set(real, a);
+      this.reais.set(a, real);
+    }
+    return a;
+  }
   async pedir(caminho, sinal) {
     for (let tentativa = 0; tentativa < 5; tentativa++) {
       if (caminho.startsWith("/search/")) {
-        const espera = this.ultimaBusca + 1500 - Date.now();
+        const espera = this.ultimaBusca + (this.token ? 2100 : 1500) - Date.now();
         if (espera > 0) await this.dormir(espera, sinal);
         this.ultimaBusca = Date.now();
       }
       let r;
       try {
-        r = await this.buscar(API + caminho, { headers: { Accept: "application/vnd.github+json" }, signal: sinal });
+        const headers = { Accept: "application/vnd.github+json" };
+        if (this.token) headers.Authorization = `Bearer ${this.token}`;
+        r = await this.buscar(API + caminho, { headers, signal: sinal });
       } catch (e) {
         if (e.name === "AbortError") throw e;
         throw new ErroGithub("N\xE3o consegui falar com o GitHub. Confira a sua conex\xE3o.", "rede");
       }
       if (r.ok) return await r.json();
+      if (r.status === 401 && this.token) throw new ErroGithub("A sua sess\xE3o do GitHub expirou. Entre de novo.", "sessao");
       if (r.status === 404 || r.status === 422) throw new ErroGithub("nao-encontrado", "nao-encontrado");
       const restante = r.headers.get("x-ratelimit-remaining");
       const reset = Number(r.headers.get("x-ratelimit-reset"));
@@ -180,7 +199,7 @@ var ClienteGithub = class {
     }
     throw new ErroGithub("O GitHub continuou recusando as consultas. Tente de novo em alguns minutos.", "limite");
   }
-  async perfil(usuario, sinal) {
+  async perfil(usuario, sinal, proprio = false) {
     let u;
     try {
       u = await this.pedir(`/users/${encodeURIComponent(usuario)}`, sinal);
@@ -190,7 +209,10 @@ var ClienteGithub = class {
     }
     let repos = [];
     try {
-      repos = await this.pedir(`/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`, sinal);
+      repos = await this.pedir(
+        proprio && this.token ? "/user/repos?per_page=100&sort=pushed&affiliation=owner" : `/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`,
+        sinal
+      );
     } catch (e) {
       if (e.name === "AbortError") throw e;
     }
@@ -198,7 +220,7 @@ var ClienteGithub = class {
     return { perfil: { usuario: u.login, nome: u.name || u.login, avatar: u.avatar_url, estrelas }, repos };
   }
   async commits(usuario, ano, aoProgresso = () => {
-  }, sinal) {
+  }, sinal, privados = false) {
     const porHash = /* @__PURE__ */ new Map();
     let fim = `${ano}-12-31`;
     let total = 0;
@@ -207,7 +229,7 @@ var ClienteGithub = class {
       let pagina = 1;
       let cheia = false;
       for (; pagina <= 10; pagina++) {
-        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}`);
+        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}${privados && this.token ? "" : this.token ? " is:public" : ""}`);
         let r;
         try {
           r = await this.pedir(`/search/commits?q=${q}&sort=author-date&order=desc&per_page=100&page=${pagina}`, sinal);
@@ -217,7 +239,7 @@ var ClienteGithub = class {
         }
         if (rodada === 0 && pagina === 1) total = r.total_count;
         for (const item of r.items) {
-          const c = itemParaCommit(item);
+          const c = itemParaCommit(item, this.apelidar(item));
           if (c && c.data.startsWith(`${ano}-`)) porHash.set(c.hash, c);
           const d = item.commit.author.date.slice(0, 10);
           if (!maisAntiga || d < maisAntiga) maisAntiga = d;
@@ -236,18 +258,19 @@ var ClienteGithub = class {
     const conhecidas = new Map(repos.map((r) => [r.full_name.toLowerCase(), r.language]));
     const contagem = /* @__PURE__ */ new Map();
     for (const c of commits) contagem.set(c.repo, (contagem.get(c.repo) || 0) + 1);
-    const faltam = [...contagem.entries()].filter(([nome]) => !conhecidas.has(nome.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const faltam = [...contagem.entries()].filter(([nome]) => !conhecidas.has((this.reais.get(nome) ?? nome).toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 6);
     for (const [nome] of faltam) {
       try {
-        const r = await this.pedir(`/repos/${nome}`, sinal);
-        conhecidas.set(nome.toLowerCase(), r.language);
+        const real = this.reais.get(nome) ?? nome;
+        const r = await this.pedir(`/repos/${real}`, sinal);
+        conhecidas.set(real.toLowerCase(), r.language);
       } catch (e) {
         if (e.name === "AbortError") throw e;
-        conhecidas.set(nome.toLowerCase(), null);
+        conhecidas.set((this.reais.get(nome) ?? nome).toLowerCase(), null);
       }
     }
     for (const c of commits) {
-      const lang = conhecidas.get(c.repo.toLowerCase());
+      const lang = conhecidas.get((this.reais.get(c.repo) ?? c.repo).toLowerCase());
       if (lang) c.idiomas = { [lang]: 1 };
     }
   }

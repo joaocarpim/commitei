@@ -113,6 +113,7 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 - **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
 - **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
 - **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
+- **Login opcional com o GitHub:** inclui os seus repositórios privados e de organizações na conta. O token fica só na aba do navegador e só viaja para `api.github.com`; o servidor não guarda nada. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
 
 ### Como ligar
 
@@ -121,11 +122,13 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 3. Opcional, para o cartão da comunidade: em **Storage**, conecte um banco **Upstash for Redis** (plano grátis) ao projeto. As variáveis são criadas sozinhas.
 4. No GitHub, em **Settings → Secrets and variables → Actions → Variables**, crie `COMMITEI_API_URL` com o endereço do projeto na Vercel (por exemplo, `https://commitei.vercel.app`) e rode o workflow **site** de novo.
 
+5. Opcional, para o login com o GitHub: em **Settings → Developer settings → OAuth Apps → New OAuth App**, use como *Homepage URL* o endereço do site e como *Authorization callback URL* `https://SEU-PROJETO.vercel.app/api/entrar`. Depois, na Vercel, crie `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` (o secret fica só lá) e `COMMITEI_SITE_URL` com o endereço do site. Organizações com restrição de apps precisam aprovar o app em **Settings → Third-party access**.
+
 A Vercel publica de novo a cada push na `main`. O código do servidor fica em `servidor/` e é empacotado em `api/` com `npm run api`.
 
 ## Limites, sem letra miúda
 
-- Entram só **commits públicos** que o GitHub associa ao seu perfil, na branch principal de cada repositório. Merges não contam.
+- Sem login, entram só **commits públicos** que o GitHub associa ao seu perfil, na branch principal de cada repositório. Merges não contam.
 - Sem login, o GitHub permite **10 buscas por minuto** e 1.000 resultados por busca. Perfis com muitos commits levam mais tempo, e o site espera a liberação sozinho, com contagem regressiva.
 - A linguagem vem do repositório, e não das linhas alteradas.
 - O vídeo é gravado em tempo real: deixe a aba aberta até terminar (de 30 a 45 segundos).

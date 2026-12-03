@@ -1,6 +1,6 @@
 // Empacota cada função de servidor/ em api/*.js (o que a Vercel publica).
 import { build } from 'esbuild';
-const funcoes = ['perfil', 'og', 'selo', 'compartilhar'];
+const funcoes = ['perfil', 'og', 'selo', 'compartilhar', 'login', 'entrar'];
 await build({
   entryPoints: funcoes.map((f) => `servidor/${f}.ts`),
   outdir: 'api',

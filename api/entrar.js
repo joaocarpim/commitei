@@ -1,0 +1,51 @@
+// Gerado por servidor/empacotar.mjs. Não edite: altere servidor/ e rode npm run api.
+
+// src/core/stats.ts
+var IGNORADAS = new Set("the and for with from into this that merge branch pull request para com uma uns umas nos nas das dos que n\xE3o por mais sem como seu sua ser foi s\xE3o tem mas tamb\xE9m isso esse essa este esta aqui ainda quando onde pra pro num numa ele ela eles elas voc\xEA nosso nossa est\xE1 est\xE3o".split(" "));
+
+// servidor/comum.ts
+var SITE = process.env.COMMITEI_SITE_URL || "https://joaocarpim.github.io/commitei/";
+var REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+var REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+var temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
+var SEIS_HORAS = 6 * 3600 * 1e3;
+
+// servidor/entrar.ts
+function voltar(parametros) {
+  const fragmento = new URLSearchParams(parametros).toString();
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: `${SITE}#${fragmento}`,
+      "cache-control": "no-store",
+      "set-cookie": "commitei_estado=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0"
+    }
+  });
+}
+async function GET(req) {
+  const url = new URL(req.url);
+  const cookie = /(?:^|;\s*)commitei_estado=([^;]+)/.exec(req.headers.get("cookie") || "")?.[1];
+  const estado = url.searchParams.get("state");
+  const codigo = url.searchParams.get("code");
+  if (url.searchParams.get("error") === "access_denied") return voltar({ login_erro: "negado" });
+  if (!cookie || !estado || cookie !== estado || !codigo) return voltar({ login_erro: "invalido" });
+  try {
+    const r = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({
+        client_id: process.env.GITHUB_CLIENT_ID,
+        client_secret: process.env.GITHUB_CLIENT_SECRET,
+        code: codigo
+      })
+    });
+    const dados = await r.json();
+    if (!dados.access_token) return voltar({ login_erro: "recusado" });
+    return voltar({ login_token: dados.access_token });
+  } catch {
+    return voltar({ login_erro: "rede" });
+  }
+}
+export {
+  GET
+};

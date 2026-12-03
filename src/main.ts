@@ -10,6 +10,7 @@ import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
 import type { Cartao, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
+import { descobrirUsuario, gravarSessao, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
 import { Tocador, gerarWav } from './ui/som';
 import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
 import { criarHistoria, type ConteudoHistoria } from './ui/historia';
@@ -468,15 +469,18 @@ function contagemEspera(titulo: string): (ate: number) => void {
   };
 }
 
+let sessao: Sessao | null = lerSessao();
 const CACHE = 'commitei:v2:';
+const ehMeu = (usuario: string): boolean => Boolean(sessao && sessao.usuario.toLowerCase() === usuario.toLowerCase());
+const chaveCache = (usuario: string): string => `${CACHE}${usuario.toLowerCase()}:${ANO}${ehMeu(usuario) ? ':privado' : ''}`;
 function lerCache(usuario: string): Carregado | null {
   try {
-    const bruto = sessionStorage.getItem(`${CACHE}${usuario.toLowerCase()}:${ANO}`);
+    const bruto = sessionStorage.getItem(chaveCache(usuario));
     return bruto ? JSON.parse(bruto) : null;
   } catch { return null; }
 }
 function gravarCache(usuario: string, valor: Carregado): void {
-  try { sessionStorage.setItem(`${CACHE}${usuario.toLowerCase()}:${ANO}`, JSON.stringify(valor)); }
+  try { sessionStorage.setItem(chaveCache(usuario), JSON.stringify(valor)); }
   catch { /* sem espaço: segue sem cache */ }
 }
 
@@ -500,17 +504,19 @@ async function buscarNoServidor(usuario: string, sinal: AbortSignal, base: numbe
 async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90): Promise<Carregado> {
   const cache = lerCache(usuario);
   if (cache) return cache;
-  const doServidor = await buscarNoServidor(usuario, sinal, base);
+  // Logado, a busca vai direto ao GitHub com a permissão da pessoa (o servidor só conhece dados públicos).
+  const doServidor = sessao ? null : await buscarNoServidor(usuario, sinal, base);
   if (doServidor) {
     gravarCache(usuario, doServidor);
     return doServidor;
   }
   const titulo = `Lendo os commits de @${usuario}`;
   historia.carregando(`Procurando @${usuario}`, '', base + 2);
-  const cliente = new ClienteGithub(undefined, contagemEspera(titulo));
-  const { perfil, repos } = await cliente.perfil(usuario, sinal);
+  const meu = ehMeu(usuario);
+  const cliente = new ClienteGithub(undefined, contagemEspera(titulo), undefined, sessao?.token ?? null);
+  const { perfil, repos } = await cliente.perfil(usuario, sinal, meu);
   const foto = fotoComoDataUrl(`${perfil.avatar}${perfil.avatar.includes('?') ? '&' : '?'}s=320`, sinal);
-  const commits = await cliente.commits(perfil.usuario, ANO, progressoDe(titulo, base + 4, faixa - 8), sinal);
+  const commits = await cliente.commits(perfil.usuario, ANO, progressoDe(titulo, base + 4, faixa - 8), sinal, meu);
   if (commits.length) {
     historia.carregando(titulo, 'Descobrindo as linguagens', base + faixa - 3);
     await cliente.linguagens(commits, repos, sinal);
@@ -532,10 +538,39 @@ function atualizarEndereco(usuario: string | null, rival: string | null): void {
 function falhou(e: unknown, campo: string): void {
   clearInterval(timerEspera);
   if ((e as Error).name === 'AbortError') return;
+  if (e instanceof ErroGithub && e.tipo === 'sessao') { sair(); sessao = null; mostrarSessao(); }
   historia.fechar();
   $(campo).textContent = e instanceof ErroGithub ? e.message : 'Algo deu errado ao falar com o GitHub. Tente de novo.';
   $(campo).scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'center' });
 }
+
+// ---------- Login com o GitHub (opcional) ----------
+function mostrarSessao(): void {
+  const entrar = $('entrar');
+  const quadro = $('sessao');
+  entrar.hidden = Boolean(sessao) || !API;
+  quadro.hidden = !sessao;
+  if (sessao) {
+    $('sessao-nome').textContent = `@${sessao.usuario}`;
+    const campo = document.getElementById('usuario') as HTMLInputElement;
+    if (!campo.value) campo.value = sessao.usuario;
+  }
+}
+
+async function iniciarSessao(): Promise<void> {
+  const retorno = lerRetornoDoLogin();
+  if (retorno?.erro) {
+    $('erro-perfil').textContent = retorno.erro === 'negado' ? 'Você cancelou o login. Dá para usar o commitei sem entrar.' : 'Não consegui concluir o login. Tente de novo.';
+  } else if (retorno?.token) {
+    const usuario = await descobrirUsuario(retorno.token);
+    if (usuario) { sessao = { token: retorno.token, usuario }; gravarSessao(sessao); }
+    else $('erro-perfil').textContent = 'O GitHub não confirmou o login. Tente de novo.';
+  }
+  mostrarSessao();
+  $('entrar').addEventListener('click', () => { window.location.href = `${API}/api/login`; });
+  $('sair').addEventListener('click', () => { sair(); sessao = null; mostrarSessao(); });
+}
+void iniciarSessao();
 
 async function analisarPerfil(usuario: string): Promise<void> {
   controle?.abort();
