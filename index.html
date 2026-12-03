@@ -103,38 +103,65 @@
 
   <section class="secao" id="versus" aria-labelledby="t-versus">
     <div class="miolo">
-      <div class="versus-caixa">
-        <h2 id="t-versus">Quem levou o ano?</h2>
-        <p class="sub">Compare dois perfis em commits, dias ativos, sequência, madrugada, deploy na sexta e estrelas. O link do versus abre direto no resultado.</p>
-        <form class="versus-form" id="form-versus" novalidate>
-          <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="vs-a" aria-label="Primeiro usuário" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="voce"></div>
-          <span class="vs" aria-hidden="true">vs</span>
-          <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="vs-b" aria-label="Segundo usuário" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="amigo"></div>
-          <button class="botao grande" type="submit">Comparar</button>
-        </form>
-        <p class="erro-campo" id="erro-versus" role="alert"></p>
+      <div class="duelo-caixa">
+        <div class="duelo-texto">
+          <h2 id="t-versus">Quem levou o ano?</h2>
+          <p class="sub">Coloque você contra alguém. São nove cartões frente a frente e um final com a coroa caindo na cabeça de quem venceu.</p>
+          <form class="duelo-form" id="form-versus" novalidate>
+            <div class="campo-usuario com-foto"><span class="foto-campo" data-foto="vs-a" aria-hidden="true">@</span><input id="vs-a" aria-label="Seu usuário do GitHub" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="voce"></div>
+            <span class="vs-meio" aria-hidden="true">vs</span>
+            <div class="campo-usuario com-foto"><span class="foto-campo" data-foto="vs-b" aria-hidden="true">@</span><input id="vs-b" aria-label="Usuário do GitHub de quem você vai desafiar" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="amigo"></div>
+            <button class="botao grande" type="submit">Começar o duelo</button>
+          </form>
+          <p class="erro-campo" id="erro-versus" role="alert"></p>
+          <div class="duelos-prontos">
+            <span>Ou veja um duelo lendário:</span>
+            <button type="button" class="chip-duelo" data-a="torvalds" data-b="gvanrossum">torvalds × gvanrossum</button>
+            <button type="button" class="chip-duelo" data-a="gaearon" data-b="yyx990803">gaearon × yyx990803</button>
+            <button type="button" class="chip-duelo" data-a="sindresorhus" data-b="tj">sindresorhus × tj</button>
+          </div>
+        </div>
+        <div class="arena" id="arena" aria-hidden="true">
+          <div class="arena-lado arena-a"><div class="arena-foto"><img alt="" hidden><span>VC</span></div><strong class="arena-nome">@voce</strong></div>
+          <div class="arena-centro"><span class="arena-vs">VS</span><span class="arena-placar"><b class="pa">0</b> × <b class="pb">0</b></span></div>
+          <div class="arena-lado arena-b"><div class="arena-foto"><img alt="" hidden><span>AM</span></div><strong class="arena-nome">@amigo</strong></div>
+          <ul class="arena-barras">
+            <li><span>Commits</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
+            <li><span>Dias ativos</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
+            <li><span>Maior sequência</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
+            <li><span>Madrugada</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
+            <li><span>Deploy na sexta</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
+          </ul>
+          <p class="arena-legenda">Prévia com números de exemplo. Os de verdade aparecem no duelo.</p>
+        </div>
       </div>
     </div>
   </section>
 
-
-
   <section class="secao" id="time" aria-labelledby="t-time">
     <div class="miolo">
       <div class="time-caixa">
-        <h2 id="t-time">Quem é o MVP do time?</h2>
-        <p class="sub">Coloque de 2 a 5 perfis e veja o pódio, os campeões de cada categoria e a classificação de todo mundo.</p>
-        <form class="time-form" id="form-time" novalidate>
-          <div class="time-campos">
-            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-1"></div>
-            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-2"></div>
-            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-3 (opcional)"></div>
-            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-4 (opcional)"></div>
-            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-5 (opcional)"></div>
-          </div>
-          <button class="botao grande" type="submit">Montar o pódio</button>
-        </form>
-        <p class="erro-campo" id="erro-time" role="alert"></p>
+        <div class="podio-mini" id="podio-mini" aria-hidden="true">
+          <div class="pm-lugar pm-2"><div class="arena-foto"><img alt="" hidden><span>2</span></div><strong>@pessoa-2</strong><div class="pm-bloco">2º</div></div>
+          <div class="pm-lugar pm-1"><svg class="pm-coroa" viewBox="0 0 100 62"><path d="M2 60V16l26 20L50 2l22 34 26-20v44z" fill="#FFC529" stroke="#15152B" stroke-width="5" stroke-linejoin="round"/></svg><div class="arena-foto"><img alt="" hidden><span>1</span></div><strong>@pessoa-1</strong><div class="pm-bloco">1º</div></div>
+          <div class="pm-lugar pm-3"><div class="arena-foto"><img alt="" hidden><span>3</span></div><strong>@pessoa-3</strong><div class="pm-bloco">3º</div></div>
+          <p class="arena-legenda">O pódio sai pela experiência do ano de cada um.</p>
+        </div>
+        <div class="time-texto">
+          <h2 id="t-time">Quem é o MVP do time?</h2>
+          <p class="sub">Junte de 2 a 5 pessoas e descubra quem sobe no pódio, quem é a coruja do time e quem não tem medo de deploy na sexta.</p>
+          <form class="time-form" id="form-time" novalidate>
+            <div class="time-campos">
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">1</span><input aria-label="Perfil 1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-1"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">2</span><input aria-label="Perfil 2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-2"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">3</span><input aria-label="Perfil 3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-3 (opcional)"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">4</span><input aria-label="Perfil 4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-4 (opcional)"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">5</span><input aria-label="Perfil 5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-5 (opcional)"></div>
+            </div>
+            <button class="botao grande" type="submit">Montar o pódio</button>
+          </form>
+          <p class="erro-campo" id="erro-time" role="alert"></p>
+        </div>
       </div>
     </div>
   </section>

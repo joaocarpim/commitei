@@ -194,6 +194,8 @@ code { font-family: var(--mono); font-size: 0.9em; }
 /* Esteira acelera com a rolagem */
 .esteira-faixa { translate: calc(var(--desloc, 0) * -1px) 0; }
 .esteira-faixa.reversa { translate: calc(var(--desloc, 0) * 1px) 0; }
+/* Na esteira, os cartões entortam conforme a velocidade da rolagem. */
+.esteira-faixa > div { transform: skewX(calc(var(--vel) * -0.25deg)); transition: transform 0.2s; }
 
 /* Títulos de seção entram conforme a rolagem */
 .secao h2 { opacity: calc(0.15 + var(--p, 1) * 0.85); transform: translateX(calc((1 - var(--p, 1)) * -60px)); }
@@ -224,7 +226,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .historia:not([hidden]) ~ .som { z-index: 81; }
 
 @media (prefers-reduced-motion: reduce) {
-  .grade-fundo, .heroi h1, .baralho, .esteira-faixa, .secao h2, .secao .sub, .partitura .nota, .vs { transform: none !important; translate: none !important; opacity: 1 !important; }
+  .grade-fundo, .heroi h1, .baralho, .esteira-faixa, .esteira-faixa > div, .secao h2, .secao .sub, .partitura .nota, .vs { transform: none !important; translate: none !important; opacity: 1 !important; }
   .cascata { opacity: 1; transform: none; }
   .progresso-rolagem { display: none; }
 }
@@ -373,3 +375,68 @@ body.travado .progresso-rolagem { display: none; }
 
 .h-dica.ativo { display: block !important; color: var(--ouro); font-weight: 800; font-size: 14px; animation: surgir 0.3s ease; }
 .aviso { border-radius: 18px; }
+
+/* ---------- Duelo (versus) ---------- */
+.duelo-caixa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); align-items: center; background: radial-gradient(130% 120% at 0% 0%, #2b1a6e 0%, #17173a 55%, #12122e 100%); border-radius: 36px; padding: clamp(26px, 4.5vw, 56px); box-shadow: inset 0 0 0 2px #2a2a5c; }
+@media (max-width: 900px) { .duelo-caixa { grid-template-columns: 1fr; } }
+.duelo-texto h2 { max-width: 11ch; }
+.duelo-form { display: grid; gap: 10px; max-width: 460px; }
+.duelo-form .campo-usuario { max-width: none; }
+.duelo-form .botao { justify-self: start; margin-top: 8px; }
+.vs-meio { justify-self: center; font-weight: 800; font-size: 26px; color: var(--ouro); line-height: 1; padding: 2px 0; }
+.com-foto { padding-left: 8px; }
+.foto-campo { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: var(--ouro); background: var(--noite-3); overflow: hidden; margin-right: 6px; transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.foto-campo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-campo.tem-foto { transform: scale(1.06); box-shadow: 0 0 0 2px var(--ouro); }
+.duelos-prontos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 22px; }
+.duelos-prontos > span { width: 100%; color: var(--mudo); font-size: 14px; }
+.chip-duelo { font: inherit; font-size: 14px; font-weight: 800; color: var(--papel); background: rgba(255, 255, 255, 0.06); border: 0; box-shadow: inset 0 0 0 2px var(--linha); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: box-shadow 0.2s, background-color 0.2s, transform 0.2s; }
+.chip-duelo:hover { box-shadow: inset 0 0 0 2px var(--ouro); background: rgba(255, 197, 41, 0.1); transform: translateY(-2px); }
+
+.arena { position: relative; overflow: hidden; border-radius: 28px; padding: 58px 24px 20px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px 10px; align-items: start; background: linear-gradient(105deg, #2336F0 0%, #2336F0 49.6%, #FF3E8E 50.4%, #FF3E8E 100%); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8); }
+.arena::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 14, 36, 0) 0%, rgba(14, 14, 36, 0.35) 45%, rgba(14, 14, 36, 0.82) 100%); pointer-events: none; }
+.arena > * { position: relative; }
+.arena-lado { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.arena-foto { position: relative; width: clamp(76px, 9vw, 110px); aspect-ratio: 1; border-radius: 50%; background: var(--tinta); box-shadow: 0 0 0 5px #fff; display: grid; place-items: center; overflow: visible; transition: box-shadow 0.4s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.arena-foto img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.arena-foto span { font-weight: 800; font-size: clamp(22px, 3vw, 34px); color: #fff; }
+.arena-nome { font-size: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arena-centro { display: grid; justify-items: center; gap: 4px; padding-top: 18px; }
+.arena-vs { font-weight: 800; font-size: clamp(40px, 5vw, 60px); color: var(--ouro); line-height: 1; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); }
+.arena-placar { font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.arena-placar b { color: var(--ouro); }
+.arena-barras { grid-column: 1 / -1; list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; }
+.arena-barras li { display: grid; gap: 5px; }
+.arena-barras span { font-size: 13px; text-align: center; color: #e6e8ff; }
+.arena-duelo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 12px; }
+.arena-duelo i { display: block; height: 100%; width: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.55); transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s; }
+.arena-duelo .ba { justify-self: end; width: var(--a, 0%); }
+.arena-duelo .bb { justify-self: start; width: var(--b, 0%); }
+.arena-duelo i.vence { background: var(--ouro); box-shadow: 0 0 12px rgba(255, 197, 41, 0.7); }
+.arena-legenda { grid-column: 1 / -1; font-size: 12px; color: #c7cbef; text-align: center; margin-top: 4px; }
+.arena .coroa-arena { position: absolute; left: 50%; top: -34px; width: 58px; transform: translate(-50%, -60px); opacity: 0; transition: transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s; }
+.arena-lado.campeao .coroa-arena { transform: translate(-50%, 0); opacity: 1; }
+.arena-lado.campeao .arena-foto { box-shadow: 0 0 0 5px var(--ouro), 0 0 34px rgba(255, 197, 41, 0.7); transform: scale(1.06); }
+.arena-lado.perdeu .arena-foto { opacity: 0.6; }
+.arena-vs.bate { animation: bateVs 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes bateVs { 0% { transform: scale(2.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+/* ---------- Time ---------- */
+.time-caixa { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+@media (max-width: 900px) { .time-caixa { grid-template-columns: 1fr; } .podio-mini { order: 2; } }
+.time-texto h2 { max-width: 12ch; }
+.time-campos { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.podio-mini { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 12px; background: rgba(14, 14, 36, 0.45); border-radius: 28px; padding: 64px 20px 20px; min-height: 380px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.1); }
+.pm-lugar { position: relative; display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.pm-lugar strong { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-lugar .arena-foto { width: clamp(58px, 7vw, 84px); }
+.pm-1 .arena-foto { width: clamp(70px, 8.5vw, 104px); box-shadow: 0 0 0 5px var(--ouro); }
+.pm-bloco { width: 100%; border-radius: 16px 16px 6px 6px; display: grid; place-items: start center; padding-top: 12px; font-weight: 800; font-size: clamp(28px, 3.4vw, 44px); color: var(--tinta); transform-origin: bottom; transform: scaleY(0.05); transition: transform 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.pm-1 .pm-bloco { height: 170px; background: var(--ouro); transition-delay: 0.5s; }
+.pm-2 .pm-bloco { height: 120px; background: #D7DCE8; transition-delay: 0.2s; }
+.pm-3 .pm-bloco { height: 86px; background: #E39B5B; transition-delay: 0.35s; }
+.podio-mini.subiu .pm-bloco { transform: scaleY(1); }
+.pm-coroa { position: absolute; top: -46px; width: 54px; transform: translateY(-40px); opacity: 0; transition: transform 0.6s 1.2s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s 1.2s; }
+.podio-mini.subiu .pm-coroa { transform: translateY(0); opacity: 1; }
+.podio-mini .arena-legenda { grid-column: 1 / -1; color: var(--mudo); }
+@media (prefers-reduced-motion: reduce) { .pm-bloco { transform: none; } .pm-coroa { transform: none; opacity: 1; } .arena-duelo i { transition: none; } }

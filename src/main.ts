@@ -687,6 +687,156 @@ $('ver-exemplo').addEventListener('click', () => {
 
 $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
 
+// ---------- Prévias do versus e do time ----------
+(function previas(): void {
+  const COROA = '<svg class="coroa-arena" viewBox="0 0 100 62" aria-hidden="true"><path d="M2 60V16l26 20L50 2l22 34 26-20v44z" fill="#FFC529" stroke="#15152B" stroke-width="5" stroke-linejoin="round"/></svg>';
+  const fotoDe = (u: string): string => `https://avatars.githubusercontent.com/${encodeURIComponent(u)}?s=160`;
+  const iniciais = (u: string): string => u.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+
+  // Foto dentro de um círculo: mostra a imagem quando carrega, as iniciais quando não.
+  function pintarFoto(caixa: Element, usuario: string | null, reserva: string): void {
+    const img = caixa.querySelector('img');
+    const texto = caixa.querySelector('span');
+    if (!img || !texto) return;
+    texto.textContent = usuario ? iniciais(usuario) : reserva;
+    if (!usuario) { img.hidden = true; img.removeAttribute('src'); return; }
+    img.onload = () => { img.hidden = false; };
+    img.onerror = () => { img.hidden = true; };
+    img.src = fotoDe(usuario);
+  }
+
+  // Foto pequena dentro do campo de texto.
+  function fotoNoCampo(input: HTMLInputElement, aoMudar: (u: string | null) => void): void {
+    const alvo = input.parentElement?.querySelector<HTMLElement>('.foto-campo');
+    if (!alvo) return;
+    const reserva = alvo.textContent || '@';
+    let timer = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const u = usuarioValido(input.value);
+        aoMudar(u);
+        if (!u) { alvo.textContent = reserva; alvo.classList.remove('tem-foto'); return; }
+        const img = new Image();
+        img.alt = '';
+        img.onload = () => { alvo.replaceChildren(img); alvo.classList.add('tem-foto'); };
+        img.onerror = () => { alvo.textContent = iniciais(u); alvo.classList.remove('tem-foto'); };
+        img.src = fotoDe(u);
+      }, 380);
+    });
+  }
+
+  // Arena: barras disputando, placar subindo e coroa caindo, em ciclo.
+  const arena = $('arena');
+  const ladoA = arena.querySelector<HTMLElement>('.arena-a')!;
+  const ladoB = arena.querySelector<HTMLElement>('.arena-b')!;
+  ladoA.insertAdjacentHTML('afterbegin', COROA);
+  ladoB.insertAdjacentHTML('afterbegin', COROA);
+  const linhas = [...arena.querySelectorAll<HTMLElement>('.arena-duelo')];
+  const pa = arena.querySelector<HTMLElement>('.pa')!;
+  const pb = arena.querySelector<HTMLElement>('.pb')!;
+  const vs = arena.querySelector<HTMLElement>('.arena-vs')!;
+  let rodada = 0;
+  let timers: number[] = [];
+  const depois = (ms: number, f: () => void): void => { timers.push(window.setTimeout(f, ms)); };
+
+  function rodar(): void {
+    timers.forEach(clearTimeout);
+    timers = [];
+    rodada++;
+    let a = 0;
+    let b = 0;
+    ladoA.classList.remove('campeao', 'perdeu');
+    ladoB.classList.remove('campeao', 'perdeu');
+    pa.textContent = '0';
+    pb.textContent = '0';
+    vs.classList.remove('bate'); void vs.offsetWidth; vs.classList.add('bate');
+    linhas.forEach((l) => { l.style.setProperty('--a', '0%'); l.style.setProperty('--b', '0%'); l.querySelectorAll('i').forEach((i) => i.classList.remove('vence')); });
+    linhas.forEach((l, i) => {
+      depois(700 + i * 520, () => {
+        const va = 25 + Math.round(Math.random() * 75);
+        let vb = 25 + Math.round(Math.random() * 75);
+        if (vb === va) vb -= 7;
+        l.style.setProperty('--a', `${va}%`);
+        l.style.setProperty('--b', `${vb}%`);
+        depois(500, () => {
+          const ganhouA = va > vb;
+          l.querySelector(ganhouA ? '.ba' : '.bb')!.classList.add('vence');
+          if (ganhouA) a++; else b++;
+          pa.textContent = String(a);
+          pb.textContent = String(b);
+        });
+      });
+    });
+    depois(700 + linhas.length * 520 + 700, () => {
+      const venceu = a > b ? ladoA : ladoB;
+      venceu.classList.add('campeao');
+      (venceu === ladoA ? ladoB : ladoA).classList.add('perdeu');
+    });
+  }
+
+  function atualizarArena(): void {
+    const a = usuarioValido($<HTMLInputElement>('vs-a').value);
+    const b = usuarioValido($<HTMLInputElement>('vs-b').value);
+    pintarFoto(ladoA.querySelector('.arena-foto')!, a, 'VC');
+    pintarFoto(ladoB.querySelector('.arena-foto')!, b, 'AM');
+    ladoA.querySelector('.arena-nome')!.textContent = a ? `@${a}` : '@voce';
+    ladoB.querySelector('.arena-nome')!.textContent = b ? `@${b}` : '@amigo';
+  }
+  fotoNoCampo($<HTMLInputElement>('vs-a'), () => { atualizarArena(); rodar(); });
+  fotoNoCampo($<HTMLInputElement>('vs-b'), () => { atualizarArena(); rodar(); });
+
+  // Mini pódio do time
+  const podio = $('podio-mini');
+  const lugares = [podio.querySelector('.pm-1')!, podio.querySelector('.pm-2')!, podio.querySelector('.pm-3')!];
+  const camposTime = [...document.querySelectorAll<HTMLInputElement>('#form-time input')];
+  function atualizarPodio(): void {
+    const nomes = camposTime.map((c) => usuarioValido(c.value)).filter((u): u is string => Boolean(u));
+    lugares.forEach((l, i) => {
+      pintarFoto(l.querySelector('.arena-foto')!, nomes[i] ?? null, String(i + 1));
+      l.querySelector('strong')!.textContent = nomes[i] ? `@${nomes[i]}` : `@pessoa-${i + 1}`;
+    });
+  }
+  camposTime.forEach((c) => fotoNoCampo(c, () => { atualizarPodio(); subirPodio(); }));
+  function subirPodio(): void {
+    podio.classList.remove('subiu');
+    void podio.offsetWidth;
+    requestAnimationFrame(() => podio.classList.add('subiu'));
+  }
+
+  // Duelos lendários: um clique já começa.
+  document.querySelectorAll<HTMLButtonElement>('.chip-duelo').forEach((b) => b.addEventListener('click', () => {
+    $<HTMLInputElement>('vs-a').value = b.dataset.a || '';
+    $<HTMLInputElement>('vs-b').value = b.dataset.b || '';
+    atualizarArena();
+    void analisarVersus(b.dataset.a || '', b.dataset.b || '');
+  }));
+
+  if (reduzir) {
+    linhas.forEach((l, i) => { l.style.setProperty('--a', `${[80, 62, 45, 70, 30][i]}%`); l.style.setProperty('--b', `${[55, 74, 38, 40, 52][i]}%`); });
+    podio.classList.add('subiu');
+    return;
+  }
+  // Só anima quando a seção está na tela.
+  let ciclo = 0;
+  new IntersectionObserver((itens) => {
+    for (const it of itens) {
+      if (it.target === arena) {
+        clearInterval(ciclo);
+        if (it.isIntersecting) { rodar(); ciclo = window.setInterval(rodar, 7600); }
+      } else if (it.isIntersecting) {
+        subirPodio();
+      } else {
+        podio.classList.remove('subiu');
+      }
+    }
+  }, { threshold: 0.35 }).observe(arena);
+  new IntersectionObserver((itens) => {
+    for (const it of itens) { if (it.isIntersecting) subirPodio(); else podio.classList.remove('subiu'); }
+  }, { threshold: 0.35 }).observe(podio);
+  void rodada;
+})();
+
 // ---------- Estrela no repositório ----------
 (function estrela(): void {
   fetch('https://api.github.com/repos/joaocarpim/commitei', { headers: { Accept: 'application/vnd.github+json' } })
