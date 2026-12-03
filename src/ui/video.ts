@@ -50,7 +50,6 @@ export function desenharQuadro(g: CanvasRenderingContext2D, imagens: HTMLImageEl
   g.save();
   g.translate(LARGURA / 2 - sai * LARGURA * 0.9, ALTURA / 2 + (1 - entra) * 120);
   const escala = 0.88 + entra * 0.12 + (local / POR_CARTAO) * 0.03;
-  g.rotate((1 - entra) * 0.06 - sai * 0.08);
   g.scale(escala, escala);
   g.globalAlpha = Math.min(1, entra * 1.4) * (1 - sai * 0.6);
   g.drawImage(imagens[i], -LARGURA / 2, -ALTURA / 2, LARGURA, ALTURA);

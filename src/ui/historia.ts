@@ -272,7 +272,6 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
     if (naCena()) { tCena = conteudo!.cena.duracao; mostrarAcoes(); }
     else mostrar(i + 1);
   };
-  const meio = $<HTMLElement>('.h-meio');
   let fimSegurar = 0;
   const segurouRecente = (): boolean => Date.now() - fimSegurar < 80;
   for (const lado of ['.h-ant', '.h-prox']) {
@@ -304,24 +303,6 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
       timerToque = window.setTimeout(acao, 260);
     });
   }
-  // Inclinação 3D seguindo o ponteiro.
-  meio.addEventListener('pointermove', (e) => {
-    if (reduzir) return;
-    const cartao = palco.querySelector<HTMLElement>('.h-cartao');
-    if (!cartao) return;
-    const r = palco.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    cartao.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
-    cartao.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
-    cartao.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(1)}%`);
-    cartao.style.setProperty('--gy', `${((y + 0.5) * 100).toFixed(1)}%`);
-  });
-  meio.addEventListener('pointerleave', () => {
-    const cartao = palco.querySelector<HTMLElement>('.h-cartao');
-    cartao?.style.setProperty('--rx', '0deg');
-    cartao?.style.setProperty('--ry', '0deg');
-  });
   botao('pausar').addEventListener('click', () => pausar(!pausado));
   botao('som').addEventListener('click', () => { o.ligarSom(!o.somLigado()); rotuloSom(); });
   botao('baixar').addEventListener('click', (e) => {
