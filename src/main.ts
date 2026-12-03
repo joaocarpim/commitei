@@ -3,13 +3,17 @@ import { calcular } from './core/stats';
 import { commitsDeDemonstracao } from './core/demo';
 import { renderCartoes } from './core/render';
 import { renderVersus } from './core/versus';
+import { renderTime, ordenarTime } from './core/time';
+import { cartoesDoPerfil } from './core/extras';
+import { conquistas } from './core/conquistas';
+import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
-import type { Cartao, Stats } from './core/tipos';
+import type { Cartao, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
 import { Tocador, gerarWav } from './ui/som';
 import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
 import { criarHistoria, type ConteudoHistoria } from './ui/historia';
-import { cenaPerfil, cenaVersus, type Cena } from './ui/final';
+import { cenaPerfil, cenaTime, cenaVersus, type Cena } from './ui/final';
 import { formatoDeVideo, gravarVideo } from './ui/video';
 
 const hoje = new Date();
@@ -22,6 +26,16 @@ document.querySelectorAll('[data-ano]').forEach((el) => { el.textContent = Strin
 // ---------- Avisos ----------
 let timerAviso = 0;
 function avisar(texto: string): void {
+  // Na tela cheia, o aviso entra na linha de dica, sem cobrir o cartão.
+  const dica = document.querySelector<HTMLElement>('.historia:not([hidden]) .h-dica');
+  if (dica) {
+    dica.dataset.original ??= dica.textContent || '';
+    dica.textContent = texto;
+    dica.classList.add('ativo');
+    clearTimeout(timerAviso);
+    timerAviso = window.setTimeout(() => { dica.textContent = dica.dataset.original || ''; dica.classList.remove('ativo'); }, 4200);
+    return;
+  }
   const el = $('aviso');
   el.textContent = texto;
   clearTimeout(timerAviso);
@@ -29,8 +43,12 @@ function avisar(texto: string): void {
 }
 
 // ---------- Exemplo ----------
+// Servidor na Vercel: endereço configurado no build, ou o próprio domínio quando o site roda lá.
+const API = String(import.meta.env.VITE_API_URL || (location.hostname.endsWith('.vercel.app') ? location.origin : '')).replace(/\/$/, '');
+
 const statsExemplo = calcular(commitsDeDemonstracao(ANO), { ano: ANO, nome: 'Ana', usuario: 'ana', fonte: 'demo', estrelas: 48 });
 const cartoesExemplo = renderCartoes(statsExemplo);
+const cartoesExemploCompletos = cartoesDoPerfil(statsExemplo, { comunidade: { amostra: 1234, total: 82, dias: 77, sequencia: 91, madrugada: 64 } });
 const trilhaExemplo = comporTrilha(statsExemplo);
 
 // ---------- Fundo do herói: grade de contribuições acendendo ----------
@@ -157,9 +175,10 @@ atualizarBotaoSom();
 
 // ---------- Análise em tela cheia ----------
 interface Analise {
-  tipo: 'perfil' | 'versus';
+  tipo: 'perfil' | 'versus' | 'time';
   stats: Stats;
   rival: Stats | null;
+  membros?: Stats[];
   cartoes: Cartao[];
   trilha: Composicao;
   cena: Cena;
@@ -205,16 +224,132 @@ function botaoAcao(texto: string, classe: string, aoClicar: (b: HTMLButtonElemen
   return b;
 }
 
+function linkDe(a: Analise): string {
+  const u = a.stats.usuario;
+  if (a.tipo === 'time' && a.membros) {
+    const lista = a.membros.map((m) => m.usuario).join(',');
+    return API ? `${API}/time/${lista}` : `${location.origin}${location.pathname}?time=${lista}`;
+  }
+  if (a.tipo === 'versus' && a.rival) return API ? `${API}/vs/${u}/${a.rival.usuario}` : `${location.origin}${location.pathname}?u=${u}&vs=${a.rival.usuario}`;
+  return API ? `${API}/u/${u}` : `${location.origin}${location.pathname}?u=${u}`;
+}
+
+function textoParaPostar(a: Analise): string {
+  const link = linkDe(a);
+  if (a.tipo === 'versus' && a.rival) {
+    const venc = a.stats.total >= a.rival.total ? a.stats : a.rival;
+    return `Fiz o versus de ${a.stats.ano} no commitei: @${a.stats.usuario} contra @${a.rival.usuario}. Quem levou foi @${venc.usuario}.\n\nQuem é o próximo? Te desafio: compara o seu ano com o meu.\n${link}`;
+  }
+  if (a.tipo === 'time' && a.membros) {
+    const ordem = [...a.membros].sort((x, y) => xpDe(y) - xpDe(x));
+    return `O MVP do nosso time em ${a.stats.ano}: @${ordem[0].usuario}. Montamos o pódio no commitei.\n\nMonte o do seu time:\n${link}`;
+  }
+  const n = nivel(a.stats);
+  return `Meu ${a.stats.ano} em commits: ${a.stats.total} commits, ${a.stats.dias} dias ativos e ${a.stats.sequencia.dias} dias seguidos. Sou ${a.stats.persona.titulo} e cheguei a ${n.titulo}.\n\nQuem topa comparar? Me desafia no versus:\n${link}`;
+}
+
+async function copiar(texto: string, aviso: string): Promise<void> {
+  try { await navigator.clipboard.writeText(texto); avisar(aviso); }
+  catch { avisar('Não consegui copiar. Selecione e copie manualmente.'); }
+}
+
+function montarFicha(s: Stats): HTMLElement {
+  const n = nivel(s);
+  const chave = `commitei:missoes:${(s.usuario || 'exemplo').toLowerCase()}:${s.ano}`;
+  let feitas: string[] = [];
+  try { feitas = JSON.parse(localStorage.getItem(chave) || '[]'); } catch { feitas = []; }
+  const ficha = document.createElement('div');
+  ficha.className = 'ficha';
+  const selos = conquistas(s);
+  const ganhas = selos.filter((c) => c.ganhou).length;
+  ficha.innerHTML = `
+    <div class="ficha-nivel">
+      <span class="ficha-rotulo">Nível ${n.nivel} de 7</span>
+      <strong class="ficha-titulo"></strong>
+      <div class="ficha-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(n.progresso * 100)}"><span></span></div>
+      <span class="ficha-xp"></span>
+    </div>
+    <div class="ficha-bloco">
+      <p class="ficha-sub">${n.proximo ? 'Missões para subir de nível' : 'Você chegou ao topo. Missões de honra:'}</p>
+      <ul class="missoes"></ul>
+    </div>
+    <div class="ficha-bloco">
+      <p class="ficha-sub">Conquistas: ${ganhas} de ${selos.length}. Toque numa bloqueada para ver como destravar.</p>
+      <div class="selos"></div>
+      <p class="selo-dica" aria-live="polite"></p>
+    </div>`;
+  ficha.querySelector('.ficha-titulo')!.textContent = n.titulo;
+  ficha.querySelector('.ficha-xp')!.textContent = n.teto ? `${n.xp.toLocaleString('pt-BR')} XP. Faltam ${(n.teto - n.xp).toLocaleString('pt-BR')} para ${n.proximo}.` : `${n.xp.toLocaleString('pt-BR')} XP. Nível máximo.`;
+  requestAnimationFrame(() => { (ficha.querySelector('.ficha-barra span') as HTMLElement).style.width = `${Math.max(4, n.progresso * 100)}%`; });
+  const lista = ficha.querySelector('.missoes')!;
+  const missoes = n.missoes.length ? n.missoes : [{ id: 'mentor', texto: 'Ajudar alguém do time a subir de nível', xp: 0 }, { id: 'oss', texto: 'Contribuir com um projeto de código aberto', xp: 0 }];
+  for (const m of missoes) {
+    const li = document.createElement('li');
+    const id = `missao-${m.id}`;
+    li.innerHTML = `<input type="checkbox" id="${id}"><label for="${id}"></label><span class="missao-xp">${m.xp ? `+${m.xp} XP` : ''}</span>`;
+    li.querySelector('label')!.textContent = m.texto;
+    const caixa = li.querySelector('input')!;
+    caixa.checked = feitas.includes(m.id);
+    li.classList.toggle('feita', caixa.checked);
+    caixa.addEventListener('change', () => {
+      feitas = caixa.checked ? [...new Set([...feitas, m.id])] : feitas.filter((f) => f !== m.id);
+      try { localStorage.setItem(chave, JSON.stringify(feitas)); } catch { /* sem armazenamento */ }
+      li.classList.toggle('feita', caixa.checked);
+      if (caixa.checked) avisar(feitas.length === missoes.length ? 'Todas as missões marcadas. Bora cumprir em ' + (s.ano + 1) + '!' : 'Missão marcada. Ela fica salva neste navegador.');
+    });
+    lista.appendChild(li);
+  }
+  const grade = ficha.querySelector('.selos')!;
+  const dica = ficha.querySelector('.selo-dica')!;
+  for (const c of selos) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `selo${c.ganhou ? ' ganho' : ''}`;
+    b.style.setProperty('--cor', c.cor);
+    b.setAttribute('aria-label', `${c.nome}: ${c.ganhou ? c.descricao : `bloqueada. ${c.dica}`}`);
+    b.innerHTML = `<span class="selo-icone" aria-hidden="true">${c.ganhou ? '★' : '?'}</span><span class="selo-nome"></span>`;
+    b.querySelector('.selo-nome')!.textContent = c.nome;
+    b.addEventListener('click', () => {
+      dica.textContent = c.ganhou ? `${c.nome}: ${c.descricao}.` : `Bloqueada. Para destravar: ${c.dica.charAt(0).toLowerCase()}${c.dica.slice(1)}.`;
+      b.classList.remove('pulsar'); void b.offsetWidth; b.classList.add('pulsar');
+    });
+    grade.appendChild(b);
+  }
+  return ficha;
+}
+
 function montarAcoes(a: Analise): HTMLElement {
   const painel = document.createElement('div');
   painel.className = 'acoes-finais';
-  const titulo = document.createElement('p');
-  titulo.className = 'acoes-titulo';
-  titulo.textContent = a.tipo === 'versus' ? 'Poste o resultado e marque o seu rival.' : 'Pronto. Agora é só postar.';
+  const temFicha = a.tipo === 'perfil';
+  const abas = document.createElement('div');
+  abas.className = 'acoes-abas';
+  abas.setAttribute('role', 'tablist');
+  const corpoPostar = document.createElement('div');
+  corpoPostar.className = 'acoes-corpo';
+  const corpoFicha = temFicha ? montarFicha(a.stats) : null;
+  if (corpoFicha) corpoFicha.hidden = true;
+  const criarAba = (rotulo: string, alvo: HTMLElement, ativa: boolean): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(ativa));
+    b.textContent = rotulo;
+    b.addEventListener('click', () => {
+      abas.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      corpoPostar.hidden = alvo !== corpoPostar;
+      if (corpoFicha) corpoFicha.hidden = alvo !== corpoFicha;
+    });
+    return b;
+  };
+  abas.append(criarAba(a.tipo === 'versus' ? 'Postar e desafiar' : 'Postar', corpoPostar, true));
+  if (corpoFicha) abas.append(criarAba('Minha ficha', corpoFicha, false));
+
   const linha = document.createElement('div');
   linha.className = 'acoes-linha';
   const nota = document.createElement('p');
   nota.className = 'acoes-nota';
+  const sufixo = a.tipo === 'time' ? `time-${(a.membros || []).length}` : `${a.stats.usuario || 'exemplo'}${a.rival ? `-vs-${a.rival.usuario}` : ''}`;
 
   const video = botaoAcao('Baixar vídeo', 'botao', async (b) => {
     if (!formatoDeVideo()) { avisar('Seu navegador não grava vídeo. Tente no Chrome, no Edge ou no Firefox.'); return; }
@@ -225,7 +360,7 @@ function montarAcoes(a: Analise): HTMLElement {
     try {
       const imagens = await Promise.all(a.cartoes.map((c) => svgParaImagem(c.svg)));
       const v = await gravarVideo(imagens, a.cena, a.trilha, (p) => { b.textContent = `Gravando ${Math.round(p * 100)}%`; }, gravando.signal);
-      baixarBlob(v.blob, `commitei-${a.stats.usuario || 'exemplo'}${a.rival ? `-vs-${a.rival.usuario}` : ''}-${a.stats.ano}.${v.extensao}`);
+      baixarBlob(v.blob, `commitei-${sufixo}-${a.stats.ano}.${v.extensao}`);
       nota.textContent = v.extensao === 'webm' ? 'Vídeo em WebM. Se a rede social recusar, converta para MP4.' : 'Vídeo pronto, com a trilha.';
     } catch (e) {
       nota.textContent = (e as Error).name === 'AbortError' ? 'Gravação cancelada.' : (e as Error).message;
@@ -244,25 +379,36 @@ function montarAcoes(a: Analise): HTMLElement {
       }
     } catch (e) { avisar((e as Error).message); } finally { b.disabled = false; b.textContent = 'Baixar cartões'; }
   });
-  const link = botaoAcao('Copiar link', 'botao fantasma', async () => {
-    if (a.stats.fonte !== 'github') { avisar('O exemplo não tem link. Analise um perfil do GitHub.'); return; }
-    try { await navigator.clipboard.writeText(window.location.href); avisar('Link copiado. Quem abrir vê o mesmo resultado.'); }
-    catch { avisar(window.location.href); }
+  const ehExemplo = a.stats.fonte !== 'github';
+  const texto = botaoAcao(a.tipo === 'versus' ? 'Desafiar o próximo' : 'Copiar texto do post', 'botao fantasma', () => {
+    if (ehExemplo) { avisar('Analise um perfil do GitHub para ter o seu texto.'); return; }
+    void copiar(textoParaPostar(a), a.tipo === 'versus' ? 'Texto copiado. Cole no post e marque quem você quer desafiar.' : 'Texto copiado, com o link. É só colar no post.');
+  });
+  const link = botaoAcao('Copiar link', 'botao fantasma', () => {
+    if (ehExemplo) { avisar('O exemplo não tem link. Analise um perfil do GitHub.'); return; }
+    void copiar(linkDe(a), API ? 'Link copiado. A prévia mostra o seu resultado.' : 'Link copiado.');
   });
   const trilha = botaoAcao('Baixar trilha', 'botao fantasma', async (b) => {
     b.disabled = true;
-    try { baixarBlob(await gerarWav(a.trilha), `commitei-${a.stats.usuario || 'exemplo'}-trilha.wav`); }
+    try { baixarBlob(await gerarWav(a.trilha), `commitei-${sufixo}-trilha.wav`); }
     catch (e) { avisar((e as Error).message); } finally { b.disabled = false; }
   });
   const denovo = botaoAcao('Ver de novo', 'botao fantasma', () => historia.abrir(conteudoDe(a)));
-  linha.append(video, cartoes, link, trilha, denovo);
-  painel.append(titulo, linha, nota);
+  linha.append(video, cartoes, texto, link, trilha);
+  if (API && a.tipo === 'perfil' && !ehExemplo) {
+    linha.append(botaoAcao('Selo para o README', 'botao fantasma', () => {
+      const u = a.stats.usuario;
+      void copiar(`[![Meu ${a.stats.ano} no commitei](${API}/selo/${u})](${API}/u/${u})`, 'Markdown copiado. Cole no README do seu perfil do GitHub.');
+    }));
+  }
+  linha.append(denovo);
+  corpoPostar.append(linha, nota);
 
   if (a.tipo === 'perfil') {
     const form = document.createElement('form');
     form.className = 'acoes-desafio';
     form.noValidate = true;
-    form.innerHTML = `<label for="desafio-rival">Desafie alguém</label><div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="desafio-rival" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario-do-amigo"><button class="botao" type="submit">Comparar</button></div>`;
+    form.innerHTML = `<label for="desafio-rival">Desafie alguém agora</label><div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="desafio-rival" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario-do-amigo"><button class="botao" type="submit">Comparar</button></div>`;
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const b = usuarioValido((form.querySelector('input') as HTMLInputElement).value);
@@ -270,8 +416,10 @@ function montarAcoes(a: Analise): HTMLElement {
       if (a.stats.usuario && b.toLowerCase() === a.stats.usuario.toLowerCase()) { nota.textContent = 'Escolha outra pessoa.'; return; }
       void analisarVersus(a.stats.usuario || 'ana', b, a.stats.fonte === 'demo' ? { stats: a.stats, perfil: { usuario: 'ana', nome: 'Ana', avatar: '', estrelas: 48 }, foto: null } : null);
     });
-    painel.append(form);
+    corpoPostar.append(form);
   }
+  painel.append(abas, corpoPostar);
+  if (corpoFicha) painel.append(corpoFicha);
   return painel;
 }
 
@@ -287,7 +435,7 @@ function apresentar(a: Analise): void {
 }
 
 // ---------- Busca no GitHub ----------
-interface Carregado { stats: Stats; perfil: Perfil; foto: string | null }
+interface Carregado { stats: Stats; perfil: Perfil; foto: string | null; comunidade?: Comunidade | null }
 
 function progressoDe(prefixo: string, base: number, faixa: number): (p: Progresso) => void {
   return (p) => {
@@ -322,9 +470,31 @@ function gravarCache(usuario: string, valor: Carregado): void {
   catch { /* sem espaço: segue sem cache */ }
 }
 
+async function buscarNoServidor(usuario: string, sinal: AbortSignal, base: number): Promise<Carregado | null> {
+  if (!API) return null;
+  historia.carregando(`Buscando @${usuario}`, 'No servidor do commitei, com cache compartilhado', base + 6);
+  try {
+    const r = await fetch(`${API}/api/perfil?u=${encodeURIComponent(usuario)}&ano=${ANO}`, { signal: sinal });
+    if (r.status === 404) {
+      const corpo = await r.json().catch(() => ({}));
+      throw new ErroGithub(corpo.erro || `Não achei o perfil @${usuario} no GitHub.`, 'nao-encontrado');
+    }
+    if (!r.ok) return null;
+    return (await r.json()) as Carregado;
+  } catch (e) {
+    if (e instanceof ErroGithub || (e as Error).name === 'AbortError') throw e;
+    return null; // servidor fora do ar: busca direto no GitHub
+  }
+}
+
 async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90): Promise<Carregado> {
   const cache = lerCache(usuario);
   if (cache) return cache;
+  const doServidor = await buscarNoServidor(usuario, sinal, base);
+  if (doServidor) {
+    gravarCache(usuario, doServidor);
+    return doServidor;
+  }
   const titulo = `Lendo os commits de @${usuario}`;
   historia.carregando(`Procurando @${usuario}`, '', base + 2);
   const cliente = new ClienteGithub(undefined, contagemEspera(titulo));
@@ -370,7 +540,8 @@ async function analisarPerfil(usuario: string): Promise<void> {
     const cena = cenaPerfil(eu.stats, await imagemDe(eu.foto), trilha);
     clearInterval(timerEspera);
     atualizarEndereco(eu.perfil.usuario, null);
-    apresentar({ tipo: 'perfil', stats: eu.stats, rival: null, cartoes: renderCartoes(eu.stats), trilha, cena, rotulo: `resumo de @${eu.perfil.usuario}` });
+    apresentar({ tipo: 'perfil', stats: eu.stats, rival: null, cartoes: cartoesDoPerfil(eu.stats, { comunidade: eu.comunidade ?? null }), trilha, cena, rotulo: `resumo de @${eu.perfil.usuario}` });
+    surpresas(eu.perfil.usuario);
   } catch (e) {
     falhou(e, 'erro-perfil');
   }
@@ -394,10 +565,104 @@ async function analisarVersus(a: string, b: string, jaTenho: Carregado | null = 
       tipo: 'versus', stats: ladoA.stats, rival: ladoB.stats, cartoes, trilha: comporTrilha(ladoA.stats.total >= ladoB.stats.total ? ladoA.stats : ladoB.stats),
       cena: cenaVersus(ladoA.stats, ladoB.stats, imgA, imgB), rotulo: `@${ladoA.perfil.usuario} contra @${ladoB.perfil.usuario}`,
     });
+    surpresas(ladoA.perfil.usuario, ladoB.perfil.usuario);
   } catch (e) {
     falhou(e, 'erro-versus');
   }
 }
+
+async function analisarTime(usuarios: string[]): Promise<void> {
+  controle?.abort();
+  controle = new AbortController();
+  $('erro-time').textContent = '';
+  historia.carregando(`Montando o pódio de ${usuarios.length} perfis`);
+  try {
+    const carregados: Carregado[] = [];
+    const faixa = 96 / usuarios.length;
+    for (const [i, u] of usuarios.entries()) carregados.push(await buscar(u, controle.signal, i * faixa, faixa - 2));
+    const comCommits = carregados.filter((c) => c.stats.total);
+    if (comCommits.length < 2) throw new ErroGithub(`Preciso de pelo menos dois perfis com commits públicos em ${ANO}.`, 'nao-encontrado');
+    historia.carregando('Montando o pódio', '', 98);
+    const lados = comCommits.map((c) => ({ stats: c.stats, avatar: c.foto }));
+    const ordem = ordenarTime(lados);
+    const imagens = await Promise.all(ordem.map((l) => imagemDe(l.avatar)));
+    const cena = cenaTime(ordem.map((l, i) => ({ stats: l.stats, img: imagens[i], xp: xpDe(l.stats) })));
+    clearInterval(timerEspera);
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('time', comCommits.map((c) => c.perfil.usuario).join(','));
+    history.replaceState(null, '', url);
+    apresentar({
+      tipo: 'time', stats: ordem[0].stats, rival: null, membros: comCommits.map((c) => c.stats), cartoes: renderTime(lados),
+      trilha: comporTrilha(ordem[0].stats), cena, rotulo: `pódio de ${comCommits.length} perfis`,
+    });
+    surpresas(...comCommits.map((c) => c.perfil.usuario));
+  } catch (e) {
+    falhou(e, 'erro-time');
+  }
+}
+
+$('form-time').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const campos = [...(e.currentTarget as HTMLFormElement).querySelectorAll('input')].map((i) => i.value.trim()).filter(Boolean);
+  const validos = campos.map((c) => usuarioValido(c));
+  if (validos.some((v) => !v)) { $('erro-time').textContent = 'Algum usuário está escrito errado. Use só o @ do GitHub.'; return; }
+  const unicos = [...new Map((validos as string[]).map((v) => [v.toLowerCase(), v])).values()];
+  if (unicos.length < 2) { $('erro-time').textContent = 'Coloque pelo menos dois perfis diferentes.'; return; }
+  void analisarTime(unicos.slice(0, 5));
+});
+
+// ---------- Easter eggs ----------
+function surpresas(...usuarios: string[]): void {
+  const nomes = usuarios.map((u) => u.toLowerCase());
+  if (nomes.includes('torvalds')) setTimeout(() => avisar('O criador do Git está na área. Respeita o commit.'), 1200);
+  else if (nomes.includes('joaocarpim')) setTimeout(() => avisar('Você achou o criador do commitei. Deixa uma estrela pra ele.'), 1200);
+  else if (nomes.includes('octocat')) setTimeout(() => avisar('Miau. O mascote do GitHub também commita.'), 1200);
+}
+
+function chuvaDeConfete(): void {
+  if (reduzir) return;
+  const cores = ['#FFC529', '#FF3E8E', '#5BE49B', '#4F61F6', '#FFFFFF'];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement('i');
+    c.className = 'confete-tela';
+    c.style.left = `${Math.random() * 100}vw`;
+    c.style.background = cores[i % cores.length];
+    c.style.animationDelay = `${Math.random() * 0.8}s`;
+    c.style.animationDuration = `${2 + Math.random() * 1.5}s`;
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4000);
+  }
+}
+
+(function segredos(): void {
+  const konami = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+  let pos = 0;
+  let digitado = '';
+  window.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).tagName === 'INPUT' || historia.aberta()) return;
+    pos = e.key === konami[pos] || e.key.toLowerCase() === konami[pos] ? pos + 1 : e.key === konami[0] ? 1 : 0;
+    if (pos === konami.length) {
+      pos = 0;
+      // Modo turbo: a trilha acelera e chove confete.
+      const turbo = { ...trilhaAtual, bpm: Math.round(trilhaAtual.bpm * 1.25), segundos: trilhaAtual.segundos / 1.25, nome: `${trilhaAtual.nome} (turbo)` };
+      trocarTrilha(turbo);
+      if (!musica.tocando) ligarSom(true);
+      chuvaDeConfete();
+      avisar('Modo turbo ativado. Você é das antigas.');
+    }
+    if (e.key.length === 1) {
+      digitado = (digitado + e.key.toLowerCase()).slice(-6);
+      if (digitado === 'sextou') {
+        avisar('Sextou! Nada de deploy depois das 16h, combinado?');
+        document.getElementById('mascote')?.dispatchEvent(new Event('pointerenter'));
+      }
+    }
+  });
+  // De madrugada, a estrela do rodapé está com sono.
+  const hora = new Date().getHours();
+  if (hora < 6) document.getElementById('mascote')?.classList.add('dormindo');
+})();
 
 $('form-perfil').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -417,7 +682,7 @@ $('form-versus').addEventListener('submit', (e) => {
 
 $('ver-exemplo').addEventListener('click', () => {
   const cena = cenaPerfil(statsExemplo, null, trilhaExemplo);
-  apresentar({ tipo: 'perfil', stats: statsExemplo, rival: null, cartoes: cartoesExemplo, trilha: trilhaExemplo, cena, rotulo: 'resumo do exemplo' });
+  apresentar({ tipo: 'perfil', stats: statsExemplo, rival: null, cartoes: cartoesExemploCompletos, trilha: trilhaExemplo, cena, rotulo: 'resumo do exemplo' });
 });
 
 $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
@@ -525,7 +790,10 @@ if (!reduzir && 'IntersectionObserver' in window) {
 const params = new URLSearchParams(window.location.search);
 const inicial = usuarioValido(params.get('u') || '');
 const rivalInicial = usuarioValido(params.get('vs') || '');
-if (inicial && rivalInicial) {
+const timeInicial = (params.get('time') || '').split(',').map((u) => usuarioValido(u)).filter((u): u is string => Boolean(u)).slice(0, 5);
+if (timeInicial.length >= 2) {
+  void analisarTime(timeInicial);
+} else if (inicial && rivalInicial) {
   $<HTMLInputElement>('vs-a').value = inicial;
   $<HTMLInputElement>('vs-b').value = rivalInicial;
   void analisarVersus(inicial, rivalInicial);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://avatars.githubusercontent.com; img-src 'self' data: blob: https://avatars.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://avatars.githubusercontent.com https://*.vercel.app; img-src 'self' data: blob: https://avatars.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'">
 <title>commitei: o Wrapped do seu ano de código, em português</title>
 <meta name="description" content="Digite o seu @ do GitHub e veja o seu ano em cartões, com uma história em tela cheia, trilha musical feita com os seus commits e versus com os amigos. Grátis e sem login.">
 <meta property="og:type" content="website">
@@ -25,6 +25,7 @@
   </a>
   <nav aria-label="Seções">
     <a href="#versus">Versus</a>
+    <a href="#time">Time</a>
     <a href="#estrela">Dar uma estrela</a>
     <a href="https://github.com/joaocarpim/commitei" class="nav-github">GitHub</a>
     <button type="button" class="som" id="som" aria-pressed="true" aria-label="Ligar ou desligar a música">
@@ -117,6 +118,26 @@
   </section>
 
 
+
+  <section class="secao" id="time" aria-labelledby="t-time">
+    <div class="miolo">
+      <div class="time-caixa">
+        <h2 id="t-time">Quem é o MVP do time?</h2>
+        <p class="sub">Coloque de 2 a 5 perfis e veja o pódio, os campeões de cada categoria e a classificação de todo mundo.</p>
+        <form class="time-form" id="form-time" novalidate>
+          <div class="time-campos">
+            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-1"></div>
+            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-2"></div>
+            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-3 (opcional)"></div>
+            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-4 (opcional)"></div>
+            <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input aria-label="Perfil 5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-5 (opcional)"></div>
+          </div>
+          <button class="botao grande" type="submit">Montar o pódio</button>
+        </form>
+        <p class="erro-campo" id="erro-time" role="alert"></p>
+      </div>
+    </div>
+  </section>
 
   <section class="secao estrela-secao" id="estrela" aria-labelledby="t-estrela">
     <div class="miolo estrela-grade">

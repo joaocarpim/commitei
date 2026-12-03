@@ -34,7 +34,10 @@ Para compartilhar, o link já abre no resultado:
 ```
 https://joaocarpim.github.io/commitei/?u=seu-usuario
 https://joaocarpim.github.io/commitei/?u=voce&vs=amigo
+https://joaocarpim.github.io/commitei/?time=ana,bia,caio
 ```
+
+Com o [servidor](#servidor-vercel) ligado, o botão **Copiar link** gera um endereço curto cuja prévia mostra o seu resultado.
 
 ## O que você ganha
 
@@ -86,6 +89,40 @@ Digite dois perfis em **Quem levou o ano?**, ou use **Desafie alguém** no final
 
 No fim de cada história (perfil ou versus) tem o botão **Baixar vídeo**: os cartões passam com transição, o final animado fecha, e a trilha toca por baixo. O vídeo é gravado no seu navegador, em tempo real, em MP4 (H.264) 1080×1350 quando o navegador permite, ou em WebM.
 
+## Classificação, conquistas e signo
+
+- **Sua classificação:** cada ano vira pontos de experiência (commits, dias ativos, sequência, conquistas e repositórios) e um nível, de *Estagiário do Commit* a *Mito do Merge*. O cartão mostra a escada inteira e quanto falta para o próximo degrau.
+- **Missões:** no final da história, a aba **Minha ficha** traz missões concretas para subir de nível no ano seguinte ("commitar em mais 110 dias diferentes", "fazer uma sequência de 30 dias"). Você marca as que topa cumprir, e elas ficam salvas no navegador.
+- **16 conquistas:** *Papai Noel do código* (commit no Natal), *Sem medo da sexta*, *Bombeiro* (30% de "fix"), *Segunda? Não conheço*… As bloqueadas mostram como destravar.
+- **Signo dev:** um horóscopo de brincadeira a partir do seu horário favorito, com ascendente no seu dia da semana, lua na sua linguagem e previsão para o ano seguinte.
+- **Você na comunidade:** com o servidor ligado, um cartão mostra em quanto você está à frente de quem já passou pelo commitei ("top 9% em maior sequência").
+
+## Ranking do time
+
+Em **Quem é o MVP do time?**, coloque de 2 a 5 perfis: capa com todo mundo, campeões de cada categoria, pódio e classificação final, com um final animado em que os blocos do pódio sobem, as fotos caem em cima e a coroa vai para o MVP.
+
+## Cartões interativos
+
+Na história, todo cartão se monta em sequência e os números contam do zero. O cartão inclina seguindo o dedo ou o mouse. Segure para pausar, como nos stories, e toque duas vezes para comemorar (ou aperte **C**). E tem alguns segredos escondidos pelo site.
+
+## Servidor (Vercel)
+
+O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligado, ele ganha:
+
+- **Prévia do link com o resultado:** `/u/usuario`, `/vs/a/b` e `/time/a,b,c` mostram no LinkedIn e no WhatsApp a imagem do resultado da pessoa, e levam para o site.
+- **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
+- **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
+- **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
+
+### Como ligar
+
+1. Em [vercel.com](https://vercel.com), entre com o GitHub, clique em **Add New → Project** e importe `joaocarpim/commitei`. As configurações já estão no `vercel.json`; é só clicar em **Deploy**.
+2. Em **Settings → Environment Variables** do projeto na Vercel, crie `GITHUB_TOKEN` com um token *fine-grained* do GitHub com acesso só de leitura a repositórios públicos. O token fica só na Vercel.
+3. Opcional, para o cartão da comunidade: em **Storage**, conecte um banco **Upstash for Redis** (plano grátis) ao projeto. As variáveis são criadas sozinhas.
+4. No GitHub, em **Settings → Secrets and variables → Actions → Variables**, crie `COMMITEI_API_URL` com o endereço do projeto na Vercel (por exemplo, `https://commitei.vercel.app`) e rode o workflow **site** de novo.
+
+A Vercel publica de novo a cada push na `main`. O código do servidor fica em `servidor/` e é empacotado em `api/` com `npm run api`.
+
 ## Limites, sem letra miúda
 
 - Entram só **commits públicos** que o GitHub associa ao seu perfil, na branch principal de cada repositório. Merges não contam.
@@ -99,7 +136,7 @@ No fim de cada história (perfil ou versus) tem o botão **Baixar vídeo**: os c
 
 ## Desenvolvimento
 
-TypeScript estrito, Vite e Vitest, sem dependências de execução.
+TypeScript estrito, Vite e Vitest. O site não tem dependências de execução; o servidor usa `@resvg/resvg-js` para gerar as imagens.
 
 ```bash
 git clone https://github.com/joaocarpim/commitei
@@ -112,9 +149,11 @@ npm run build      # gera dist/
 
 | Pasta | Papel |
 | --- | --- |
-| `src/core` | Estatísticas, feriados, cartões de perfil e de versus em SVG, composição da trilha (sem DOM) |
+| `src/core` | Estatísticas, conquistas, nível, signo, cartões de perfil, versus e time em SVG, prévias e selo, composição da trilha (sem DOM) |
 | `src/dados` | Cliente da API do GitHub (paginação, cota e limite secundário) |
 | `src/ui` | Síntese do som, modo história, final animado em canvas, vídeo e PNG |
+| `servidor/` | Funções da Vercel: perfil com cache, prévia PNG, selo SVG, página de compartilhar e comunidade |
+| `api/` | O servidor empacotado (gerado por `npm run api`; não edite) |
 | `src/main.ts` | A página |
 
 Fluxo de branches: o trabalho entra em `develop`, e a `main` recebe o que vai para o ar. Cada push na `main` publica o site na branch `gh-pages`.
