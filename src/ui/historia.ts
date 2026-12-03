@@ -28,6 +28,65 @@ export interface Historia {
   aberta: () => boolean;
 }
 
+// ---------- Interação com os cartões ----------
+const NUMERO = /^(\d{1,3}(?:\.\d{3})+|\d+)(h| d|%|×)?$/;
+
+// Monta o cartão em sequência e faz os números contarem do zero.
+function animarCartao(raiz: HTMLElement): void {
+  const svg = raiz.querySelector('svg');
+  if (!svg) return;
+  const filhos = [...svg.children].filter((el) => el.tagName !== 'defs' && el.tagName !== 'clipPath');
+  filhos.slice(1).forEach((el, i) => {
+    const alvo = el as SVGElement;
+    alvo.style.animation = `montarCartao 0.55s ${Math.min(i * 28, 1100)}ms cubic-bezier(0.2, 0.8, 0.2, 1) both`;
+  });
+  const textos = [...svg.querySelectorAll('text')].filter((tx) => NUMERO.test((tx.textContent || '').trim()));
+  for (const tx of textos) {
+    const original = (tx.textContent || '').trim();
+    const [, num, sufixo = ''] = original.match(NUMERO)!;
+    const alvo = Number(num.replace(/\./g, ''));
+    if (!Number.isFinite(alvo) || alvo < 2) continue;
+    if (!sufixo && !num.includes('.') && alvo >= 2000 && alvo <= 2100) continue; // ano não conta
+    const zeros = sufixo === 'h' ? 2 : 0;
+    const inicio = performance.now() + 250;
+    const passo = (agora: number): void => {
+      const p = Math.max(0, Math.min(1, (agora - inicio) / 1000));
+      const v = Math.round(alvo * (1 - Math.pow(1 - p, 3)));
+      tx.textContent = `${String(v.toLocaleString('pt-BR')).padStart(zeros, '0')}${sufixo}`;
+      if (p < 1 && tx.isConnected) requestAnimationFrame(passo);
+      else tx.textContent = original;
+    };
+    requestAnimationFrame(passo);
+  }
+}
+
+function comemorar(alvo: HTMLElement, x: number, y: number): void {
+  const cores = ['#FFC529', '#FF3E8E', '#5BE49B', '#4F61F6', '#FFFFFF'];
+  const caixa = alvo.getBoundingClientRect();
+  for (let i = 0; i < 22; i++) {
+    const p = document.createElement('i');
+    p.className = 'estrela-voando';
+    p.textContent = '★';
+    const ang = (Math.PI * 2 * i) / 22;
+    const dist = 90 + Math.random() * 110;
+    p.style.left = `${x - caixa.left}px`;
+    p.style.top = `${y - caixa.top}px`;
+    p.style.color = cores[i % cores.length];
+    p.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+    p.style.setProperty('--dy', `${Math.sin(ang) * dist}px`);
+    alvo.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+  const selo = document.createElement('span');
+  selo.className = 'comemorado';
+  selo.textContent = ['Que ano!', 'Brabo!', 'Mito!', 'Sextou!', 'Commitou!', 'Lenda!'][Math.floor(Math.random() * 6)];
+  selo.style.left = `${x - caixa.left}px`;
+  selo.style.top = `${y - caixa.top}px`;
+  alvo.appendChild(selo);
+  setTimeout(() => selo.remove(), 1100);
+  navigator.vibrate?.(25);
+}
+
 export function criarHistoria(o: OpcoesHistoria): Historia {
   const caixa = document.createElement('div');
   caixa.className = 'historia';
@@ -56,7 +115,7 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
       <button type="button" class="botao" data-h="baixar">Baixar este</button>
       <button type="button" class="botao fantasma" data-h="fechar">Fechar</button>
     </div>
-    <p class="h-dica">Toque nos lados ou use as setas. Espaço pausa, Esc sai.</p>`;
+    <p class="h-dica">Toque nos lados para navegar, segure para pausar e toque duas vezes para comemorar.</p>`;
   document.body.appendChild(caixa);
   const $ = <T extends HTMLElement>(sel: string): T => caixa.querySelector<T>(sel)!;
   const palco = $<HTMLElement>('.h-palco');
@@ -110,6 +169,7 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
       canvas = null;
       const c = conteudo.cartoes[i];
       palco.innerHTML = `<div class="h-cartao${reduzir ? '' : ' entrar'}" role="img" aria-label="Cartão ${i + 1} de ${conteudo.cartoes.length}: ${c.titulo}">${c.svg}</div>`;
+      if (!reduzir) animarCartao(palco.firstElementChild as HTMLElement);
     }
     barrasHtml();
   }
@@ -203,10 +263,64 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
     o.aoFechar();
   }
 
-  $('.h-ant').addEventListener('click', () => mostrar(i - 1));
-  $('.h-prox').addEventListener('click', () => {
+  // Toque simples navega; segurar pausa; toque duplo comemora.
+  let segurando = 0;
+  let segurou = false;
+  let ultimoToque = 0;
+  let timerToque = 0;
+  const avancar = (): void => {
     if (naCena()) { tCena = conteudo!.cena.duracao; mostrarAcoes(); }
     else mostrar(i + 1);
+  };
+  const meio = $<HTMLElement>('.h-meio');
+  let fimSegurar = 0;
+  const segurouRecente = (): boolean => Date.now() - fimSegurar < 80;
+  for (const lado of ['.h-ant', '.h-prox']) {
+    const b = $<HTMLButtonElement>(lado);
+    b.addEventListener('pointerdown', () => {
+      segurou = false;
+      clearTimeout(segurando);
+      segurando = window.setTimeout(() => { segurou = true; if (!pausado) { pausar(true); caixa.classList.add('segurando'); } }, 260);
+    });
+    const soltar = (): void => {
+      clearTimeout(segurando);
+      if (segurou) { segurou = false; fimSegurar = Date.now(); caixa.classList.remove('segurando'); pausar(false); }
+    };
+    b.addEventListener('pointerup', soltar);
+    b.addEventListener('pointerleave', soltar);
+    b.addEventListener('click', (e) => {
+      if (e.detail > 0 && segurouRecente()) return;
+      const agora = Date.now();
+      if (agora - ultimoToque < 300 && e.detail > 0) {
+        clearTimeout(timerToque);
+        ultimoToque = 0;
+        const cartao = palco.querySelector<HTMLElement>('.h-cartao');
+        if (cartao && !reduzir) comemorar(cartao, e.clientX, e.clientY);
+        return;
+      }
+      ultimoToque = agora;
+      const acao = lado === '.h-ant' ? () => mostrar(i - 1) : avancar;
+      if (e.detail === 0) { acao(); return; } // teclado: sem esperar
+      timerToque = window.setTimeout(acao, 260);
+    });
+  }
+  // Inclinação 3D seguindo o ponteiro.
+  meio.addEventListener('pointermove', (e) => {
+    if (reduzir) return;
+    const cartao = palco.querySelector<HTMLElement>('.h-cartao');
+    if (!cartao) return;
+    const r = palco.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    cartao.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
+    cartao.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+    cartao.style.setProperty('--gx', `${((x + 0.5) * 100).toFixed(1)}%`);
+    cartao.style.setProperty('--gy', `${((y + 0.5) * 100).toFixed(1)}%`);
+  });
+  meio.addEventListener('pointerleave', () => {
+    const cartao = palco.querySelector<HTMLElement>('.h-cartao');
+    cartao?.style.setProperty('--rx', '0deg');
+    cartao?.style.setProperty('--ry', '0deg');
   });
   botao('pausar').addEventListener('click', () => pausar(!pausado));
   botao('som').addEventListener('click', () => { o.ligarSom(!o.somLigado()); rotuloSom(); });
@@ -221,7 +335,8 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
     const alvo = e.target as HTMLElement;
     if (e.key === 'Escape') { fechar(); return; }
     if (alvo.tagName === 'INPUT') return;
-    if (e.key === 'ArrowRight') $<HTMLButtonElement>('.h-prox').click();
+    if (e.key === 'ArrowRight') avancar();
+    else if (e.key.toLowerCase() === 'c') { const c = palco.querySelector<HTMLElement>('.h-cartao'); if (c && !reduzir) { const r = c.getBoundingClientRect(); comemorar(c, r.left + r.width / 2, r.top + r.height / 2); } }
     else if (e.key === 'ArrowLeft') mostrar(i - 1);
     else if (e.key === ' ' && alvo.tagName !== 'BUTTON') { e.preventDefault(); pausar(!pausado); }
     else if (e.key === 'Tab') {
