@@ -51,6 +51,16 @@ const cartoesExemplo = renderCartoes(statsExemplo);
 const cartoesExemploCompletos = cartoesDoPerfil(statsExemplo, { comunidade: { amostra: 1234, total: 82, dias: 77, sequencia: 91, madrugada: 64 } });
 const trilhaExemplo = comporTrilha(statsExemplo);
 
+// Outros perfis inventados, para os exemplos de versus e de time.
+function perfilDeExemplo(usuario: string, nome: string, semente: number, quantos: number, estrelas: number): Stats {
+  const commits = commitsDeDemonstracao(ANO + semente).slice(0, quantos).map((c) => {
+    const relogio = `${ANO}${c.relogio.slice(4)}`;
+    return { ...c, hash: `${usuario}-${c.hash}`, relogio, data: relogio.slice(0, 10) };
+  }).filter((c) => !Number.isNaN(Date.parse(c.data)));
+  return calcular(commits, { ano: ANO, nome, usuario, fonte: 'demo', estrelas });
+}
+const exemplosTime = [statsExemplo, perfilDeExemplo('bia', 'Bia', 3, 420, 12), perfilDeExemplo('caio', 'Caio', 5, 260, 3), perfilDeExemplo('duda', 'Duda', 7, 520, 31)];
+
 // ---------- Fundo do herói: grade de contribuições acendendo ----------
 (function gradeDeFundo(): void {
   const grade = document.querySelector<HTMLElement>('.grade-fundo');
@@ -736,6 +746,10 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
   const pa = arena.querySelector<HTMLElement>('.pa')!;
   const pb = arena.querySelector<HTMLElement>('.pb')!;
   const vs = arena.querySelector<HTMLElement>('.arena-vs')!;
+  const rodadaTexto = arena.querySelector<HTMLElement>('.arena-rodada')!;
+  const FAIXAS: [number, number, (v: number) => string][] = [
+    [90, 900, (v) => v.toLocaleString('pt-BR')], [30, 260, String], [3, 60, (v) => `${v} d`], [2, 40, (v) => `${v}%`], [0, 60, String],
+  ];
   let rodada = 0;
   let timers: number[] = [];
   const depois = (ms: number, f: () => void): void => { timers.push(window.setTimeout(f, ms)); };
@@ -751,14 +765,27 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
     pa.textContent = '0';
     pb.textContent = '0';
     vs.classList.remove('bate'); void vs.offsetWidth; vs.classList.add('bate');
-    linhas.forEach((l) => { l.style.setProperty('--a', '0%'); l.style.setProperty('--b', '0%'); l.querySelectorAll('i').forEach((i) => i.classList.remove('vence')); });
+    rodadaTexto.textContent = `rodada 0 de ${linhas.length}`;
+    linhas.forEach((l) => {
+      l.style.setProperty('--a', '0%'); l.style.setProperty('--b', '0%');
+      l.querySelectorAll('i').forEach((i) => i.classList.remove('vence'));
+      const pai = l.parentElement!;
+      pai.querySelector('.va')!.textContent = '';
+      pai.querySelector('.vb')!.textContent = '';
+    });
     linhas.forEach((l, i) => {
       depois(700 + i * 520, () => {
-        const va = 25 + Math.round(Math.random() * 75);
-        let vb = 25 + Math.round(Math.random() * 75);
-        if (vb === va) vb -= 7;
-        l.style.setProperty('--a', `${va}%`);
-        l.style.setProperty('--b', `${vb}%`);
+        const [min, max, texto] = FAIXAS[i];
+        const va = min + Math.round(Math.random() * (max - min));
+        let vb = min + Math.round(Math.random() * (max - min));
+        if (vb === va) vb = Math.max(min, va - 1) === va ? va + 1 : va - 1;
+        const topo = Math.max(va, vb, 1);
+        l.style.setProperty('--a', `${Math.max(8, (va / topo) * 100)}%`);
+        l.style.setProperty('--b', `${Math.max(8, (vb / topo) * 100)}%`);
+        const pai = l.parentElement!;
+        pai.querySelector('.va')!.textContent = texto(va);
+        pai.querySelector('.vb')!.textContent = texto(vb);
+        rodadaTexto.textContent = `rodada ${i + 1} de ${linhas.length}`;
         depois(500, () => {
           const ganhouA = va > vb;
           l.querySelector(ganhouA ? '.ba' : '.bb')!.classList.add('vence');
@@ -796,6 +823,12 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
       pintarFoto(l.querySelector('.arena-foto')!, nomes[i] ?? null, String(i + 1));
       l.querySelector('strong')!.textContent = nomes[i] ? `@${nomes[i]}` : `@pessoa-${i + 1}`;
     });
+    podio.querySelectorAll('.pm-pequeno').forEach((el, k) => pintarFoto(el.querySelector('.arena-foto')!, nomes[k + 3] ?? null, String(k + 4)));
+    const ordemCategorias = [0, 1, 0, 2];
+    podio.querySelectorAll<HTMLElement>('[data-cat]').forEach((el, k) => {
+      const idx = nomes.length ? (ordemCategorias[k] + k) % Math.max(nomes.length, 1) : ordemCategorias[k];
+      el.textContent = nomes[idx] ? `@${nomes[idx]}` : `@pessoa-${ordemCategorias[k] + 1}`;
+    });
   }
   camposTime.forEach((c) => fotoNoCampo(c, () => { atualizarPodio(); subirPodio(); }));
   function subirPodio(): void {
@@ -803,6 +836,38 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
     void podio.offsetWidth;
     requestAnimationFrame(() => podio.classList.add('subiu'));
   }
+
+  // Miniaturas clicáveis dos cartões de exemplo.
+  function miniaturas(alvo: HTMLElement, cartoes: Cartao[], abrir: (i: number) => void): void {
+    alvo.innerHTML = cartoes.map((c, i) => `<button type="button" class="mini-cartao" data-i="${i}" aria-label="Ver o exemplo a partir do cartão ${c.titulo}">${c.svg}</button>`).join('');
+    alvo.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('.mini-cartao');
+      if (b) abrir(Number(b.dataset.i));
+    });
+  }
+  const exemploVersus = (): Analise => {
+    const a = statsExemplo;
+    const b = exemplosTime[1];
+    return { tipo: 'versus', stats: a, rival: b, cartoes: renderVersus({ stats: a, avatar: null }, { stats: b, avatar: null }), trilha: trilhaExemplo, cena: cenaVersus(a, b, null, null), rotulo: 'versus de exemplo' };
+  };
+  const exemploTime = (): Analise => {
+    const lados = exemplosTime.map((st) => ({ stats: st, avatar: null }));
+    const ordem = ordenarTime(lados);
+    return { tipo: 'time', stats: ordem[0].stats, rival: null, membros: exemplosTime, cartoes: renderTime(lados), trilha: trilhaExemplo, cena: cenaTime(ordem.map((l) => ({ stats: l.stats, img: null, xp: xpDe(l.stats) }))), rotulo: 'pódio de exemplo' };
+  };
+  const vsDemo = exemploVersus();
+  const timeDemo = exemploTime();
+  miniaturas($('mini-versus'), vsDemo.cartoes, (i) => { atual = vsDemo; trocarTrilha(vsDemo.trilha); historia.abrir(conteudoDe(vsDemo), i); });
+  miniaturas($('mini-time'), timeDemo.cartoes, (i) => { atual = timeDemo; trocarTrilha(timeDemo.trilha); historia.abrir(conteudoDe(timeDemo), i); });
+
+  // Colar "ana, bia, caio" no primeiro campo do time distribui pelos outros.
+  camposTime[0].addEventListener('paste', (e) => {
+    const texto = e.clipboardData?.getData('text') || '';
+    const nomes = texto.split(/[\s,;]+/).map((t) => usuarioValido(t)).filter((u): u is string => Boolean(u));
+    if (nomes.length < 2) return;
+    e.preventDefault();
+    camposTime.forEach((c, i) => { c.value = nomes[i] || ''; c.dispatchEvent(new Event('input')); });
+  });
 
   // Duelos lendários: um clique já começa.
   document.querySelectorAll<HTMLButtonElement>('.chip-duelo').forEach((b) => b.addEventListener('click', () => {

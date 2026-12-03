@@ -107,6 +107,12 @@
         <div class="duelo-texto">
           <h2 id="t-versus">Quem levou o ano?</h2>
           <p class="sub">Coloque você contra alguém. São nove cartões frente a frente e um final com a coroa caindo na cabeça de quem venceu.</p>
+          <ul class="selos-secao">
+            <li><b>9</b> cartões frente a frente</li>
+            <li><b>6</b> categorias</li>
+            <li><b>1</b> coroa</li>
+            <li>vídeo com trilha</li>
+          </ul>
           <form class="duelo-form" id="form-versus" novalidate>
             <div class="campo-usuario com-foto"><span class="foto-campo" data-foto="vs-a" aria-hidden="true">@</span><input id="vs-a" aria-label="Seu usuário do GitHub" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="voce"></div>
             <span class="vs-meio" aria-hidden="true">vs</span>
@@ -123,16 +129,20 @@
         </div>
         <div class="arena" id="arena" aria-hidden="true">
           <div class="arena-lado arena-a"><div class="arena-foto"><img alt="" hidden><span>VC</span></div><strong class="arena-nome">@voce</strong></div>
-          <div class="arena-centro"><span class="arena-vs">VS</span><span class="arena-placar"><b class="pa">0</b> × <b class="pb">0</b></span></div>
+          <div class="arena-centro"><span class="arena-vs">VS</span><span class="arena-placar"><b class="pa">0</b> × <b class="pb">0</b></span><span class="arena-rodada">rodada 0 de 5</span></div>
           <div class="arena-lado arena-b"><div class="arena-foto"><img alt="" hidden><span>AM</span></div><strong class="arena-nome">@amigo</strong></div>
           <ul class="arena-barras">
-            <li><span>Commits</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
-            <li><span>Dias ativos</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
-            <li><span>Maior sequência</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
-            <li><span>Madrugada</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
-            <li><span>Deploy na sexta</span><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div></li>
+            <li><span>Commits</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Dias ativos</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Maior sequência</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Madrugada</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Deploy na sexta</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
           </ul>
           <p class="arena-legenda">Prévia com números de exemplo. Os de verdade aparecem no duelo.</p>
+        </div>
+        <div class="previa-cartoes">
+          <p class="previa-titulo">O que vem no duelo <span>Toque num cartão para ver o duelo de exemplo inteiro.</span></p>
+          <div class="mini-cartoes" id="mini-versus"></div>
         </div>
       </div>
     </div>
@@ -145,11 +155,24 @@
           <div class="pm-lugar pm-2"><div class="arena-foto"><img alt="" hidden><span>2</span></div><strong>@pessoa-2</strong><div class="pm-bloco">2º</div></div>
           <div class="pm-lugar pm-1"><svg class="pm-coroa" viewBox="0 0 100 62"><path d="M2 60V16l26 20L50 2l22 34 26-20v44z" fill="#FFC529" stroke="#15152B" stroke-width="5" stroke-linejoin="round"/></svg><div class="arena-foto"><img alt="" hidden><span>1</span></div><strong>@pessoa-1</strong><div class="pm-bloco">1º</div></div>
           <div class="pm-lugar pm-3"><div class="arena-foto"><img alt="" hidden><span>3</span></div><strong>@pessoa-3</strong><div class="pm-bloco">3º</div></div>
+          <div class="pm-resto"><span class="pm-pequeno"><span class="arena-foto"><img alt="" hidden><span>4</span></span><b>4º</b></span><span class="pm-pequeno"><span class="arena-foto"><img alt="" hidden><span>5</span></span><b>5º</b></span></div>
+          <ul class="pm-categorias">
+            <li><span>Mais commits</span><b data-cat="0">@pessoa-1</b></li>
+            <li><span>Coruja do time</span><b data-cat="1">@pessoa-2</b></li>
+            <li><span>Maior sequência</span><b data-cat="2">@pessoa-1</b></li>
+            <li><span>Deploy na sexta</span><b data-cat="3">@pessoa-3</b></li>
+          </ul>
           <p class="arena-legenda">O pódio sai pela experiência do ano de cada um.</p>
         </div>
         <div class="time-texto">
           <h2 id="t-time">Quem é o MVP do time?</h2>
           <p class="sub">Junte de 2 a 5 pessoas e descubra quem sobe no pódio, quem é a coruja do time e quem não tem medo de deploy na sexta.</p>
+          <ul class="selos-secao">
+            <li><b>5</b> pessoas no máximo</li>
+            <li><b>6</b> categorias com campeão</li>
+            <li>pódio animado</li>
+            <li>MVP com coroa</li>
+          </ul>
           <form class="time-form" id="form-time" novalidate>
             <div class="time-campos">
               <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">1</span><input aria-label="Perfil 1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-1"></div>
@@ -158,9 +181,14 @@
               <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">4</span><input aria-label="Perfil 4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-4 (opcional)"></div>
               <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">5</span><input aria-label="Perfil 5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-5 (opcional)"></div>
             </div>
+            <p class="dica-colar">Dica: cole vários @ separados por vírgula no primeiro campo.</p>
             <button class="botao grande" type="submit">Montar o pódio</button>
           </form>
           <p class="erro-campo" id="erro-time" role="alert"></p>
+        </div>
+        <div class="previa-cartoes">
+          <p class="previa-titulo">O que vem no pódio <span>Toque num cartão para ver o ranking de exemplo inteiro.</span></p>
+          <div class="mini-cartoes" id="mini-time"></div>
         </div>
       </div>
     </div>
