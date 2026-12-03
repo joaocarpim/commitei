@@ -101,13 +101,50 @@ const trilhaExemplo = comporTrilha(statsExemplo);
 })();
 
 // ---------- Esteira de cartões ----------
+// Cada cartão pertence a um ou mais grupos, para os filtros da esteira.
+const GRUPOS: Record<string, string[]> = {
+  ritmo: ['capa', 'total', 'horario', 'calendario', 'sequencia', 'dia-insano'],
+  nicho: ['sextou', 'feriado', 'palavras', 'tipos', 'mensagem'],
+  diversao: ['signo', 'persona', 'mensagem', 'palavras'],
+  classificacao: ['conquistas', 'comunidade', 'nivel', 'linguagens'],
+};
+
 (function esteira(): void {
-  const metade = Math.ceil(cartoesExemplo.length / 2);
-  const faixas: [string, Cartao[]][] = [['esteira-1', cartoesExemplo.slice(0, metade)], ['esteira-2', cartoesExemplo.slice(metade)]];
-  for (const [id, lista] of faixas) {
-    const html = lista.map((c) => `<div>${c.svg}</div>`).join('');
+  const lista = cartoesDoPerfil(statsExemplo, { comunidade: { amostra: 1234, total: 82, dias: 77, sequencia: 91, madrugada: 64 } });
+  const metade = Math.ceil(lista.length / 2);
+  const faixas: [string, Cartao[]][] = [['esteira-1', lista.slice(0, metade)], ['esteira-2', lista.slice(metade)]];
+  for (const [id, parte] of faixas) {
+    const html = parte.map((c) => `<div data-cartao="${c.id}">${c.svg}</div>`).join('');
     $(id).innerHTML = html + html; // duplicado para o laço contínuo
   }
+  const caixa = document.querySelector<HTMLElement>('.esteira')!;
+  document.querySelectorAll<HTMLButtonElement>('.filtro').forEach((b) => b.addEventListener('click', () => {
+    const filtro = b.dataset.filtro || 'todos';
+    document.querySelectorAll('.filtro').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    caixa.classList.toggle('filtrando', filtro !== 'todos');
+    caixa.querySelectorAll<HTMLElement>('[data-cartao]').forEach((el) => {
+      el.classList.toggle('em-destaque', filtro !== 'todos' && (GRUPOS[filtro] || []).includes(el.dataset.cartao || ''));
+    });
+  }));
+  // Números da faixa contam quando aparecem.
+  const contadores = [...document.querySelectorAll<HTMLElement>('[data-contar]')];
+  if (reduzir) return;
+  const obs = new IntersectionObserver((itens) => {
+    for (const it of itens) {
+      if (!it.isIntersecting) continue;
+      obs.unobserve(it.target);
+      const el = it.target as HTMLElement;
+      const alvo = Number(el.dataset.contar);
+      const inicio = performance.now();
+      const passo = (agora: number): void => {
+        const p = Math.min(1, (agora - inicio) / 1200);
+        el.textContent = String(Math.max(p > 0 ? 1 : 0, Math.round(alvo * (1 - Math.pow(1 - p, 3)))));
+        if (p < 1) requestAnimationFrame(passo);
+      };
+      requestAnimationFrame(passo);
+    }
+  }, { threshold: 0.6 });
+  contadores.forEach((c) => obs.observe(c));
 })();
 
 // ---------- Partitura do exemplo ----------
@@ -928,7 +965,7 @@ if (!reduzir && 'IntersectionObserver' in window) {
     for (const it of itens) if (it.isIntersecting) { it.target.classList.add('visivel'); obs.unobserve(it.target); }
   }, { threshold: 0.15 });
   document.querySelectorAll('.secao .miolo').forEach((el) => { el.classList.add('revelar'); obs.observe(el); });
-  document.querySelectorAll<HTMLElement>('.destaques li, .regras li, .repo-meta span').forEach((el, i, todos) => {
+  document.querySelectorAll<HTMLElement>('.destaques li, .regras li, .repo-meta span, .contadores li').forEach((el, i, todos) => {
     const irmaos = [...todos].filter((x) => x.parentElement === el.parentElement);
     el.style.setProperty('--i', String(irmaos.indexOf(el)));
     el.classList.add('cascata');
