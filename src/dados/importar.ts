@@ -7,11 +7,11 @@ import type { Commit } from '../core/tipos';
 const SEP = '\x1f';
 
 export function comandoUnix(ano: number): string {
-  return `for d in $(find . -maxdepth 4 -name .git -prune -exec dirname {} \\;); do git -C "$d" log --branches --remotes --no-merges --numstat --author="$(git config user.email)" --since=${ano}-01-01 --until=${ano + 1}-01-01 --format="@@%H%x1f%aI%x1f%s%x1f$(basename "$d")"; done > commitei.txt`;
+  return `for d in $(find . -maxdepth 4 -name .git -prune -exec dirname {} \\;); do git -C "$d" log --branches --remotes --no-merges --numstat --author="$(git config user.email)" --since=${ano}-01-01 --until=${ano + 1}-01-01 --format="@@%H%x1f%aI%x1f%s%x1f$(basename "$(dirname "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)")")"; done > commitei.txt`;
 }
 
 export function comandoWindows(ano: number): string {
-  return `Get-ChildItem -Recurse -Depth 4 -Force -Filter .git | ForEach-Object { $r = $_.Parent.FullName; git -C $r log --branches --remotes --no-merges --numstat --author="$(git config user.email)" --since=${ano}-01-01 --until=${ano + 1}-01-01 --format="@@%H%x1f%aI%x1f%s%x1f$($_.Parent.Name)" } | Out-File -Encoding utf8 commitei.txt`;
+  return `Get-ChildItem -Recurse -Depth 4 -Force -Filter .git | ForEach-Object { $r = $_.Parent.FullName; git -C $r log --branches --remotes --no-merges --numstat --author="$(git config user.email)" --since=${ano}-01-01 --until=${ano + 1}-01-01 --format="@@%H%x1f%aI%x1f%s%x1f$(Split-Path -Leaf (Split-Path -Parent (git -C $r rev-parse --path-format=absolute --git-common-dir)))" } | Out-File -Encoding utf8 commitei.txt`;
 }
 
 export function lerLog(texto: string, ano: number): Commit[] {
