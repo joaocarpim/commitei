@@ -4,7 +4,7 @@
 
 **O Wrapped do seu ano de código, em português.**
 
-Digite o seu @ do GitHub e veja o seu ano em cartões, numa história em tela cheia e com uma trilha musical composta com os seus próprios commits. Desafie um amigo e descubra quem levou o ano.
+Digite o seu @ do GitHub e o seu ano abre em tela cheia: cartões um por um, uma trilha musical composta com os seus próprios commits e um final animado que vira vídeo para postar. Desafie um amigo e descubra quem levou o ano.
 
 ### [Abrir o commitei →](https://joaocarpim.github.io/commitei/)
 
@@ -25,7 +25,7 @@ Digite o seu @ do GitHub e veja o seu ano em cartões, numa história em tela ch
 
 1. Abra **[joaocarpim.github.io/commitei](https://joaocarpim.github.io/commitei/)**.
 2. Digite o seu usuário do GitHub e clique em **Abrir meu 2026**.
-3. Assista à história com trilha, baixe os cartões em PNG e poste.
+3. A história abre em tela cheia. No final, baixe o vídeo com a trilha ou os cartões em PNG e poste.
 
 Sem login, sem cadastro e sem servidor: o seu navegador consulta a API pública do GitHub direto.
 
@@ -55,12 +55,9 @@ https://joaocarpim.github.io/commitei/?u=voce&vs=amigo
 | **Commitou no feriado** | Tiradentes, Carnaval, Finados… com a Páscoa calculada para cada ano |
 | Palavras favoritas | Quantas vezes você escreveu "fix" e "ajuste" |
 | **Criou ou consertou** | Se o seu ano foi de construir ou de apagar incêndio |
-| Linguagens | Pela linguagem de cada repositório (ou por linhas, na importação) |
+| Linguagens | Pela linguagem principal de cada repositório |
 | Mensagem mais desesperada | Aquele "agora vai!!!" das duas da manhã |
 | Perfil | A Coruja, O Madrugador, O Plantonista, O Maratonista… |
-| **Versus** | Você contra um amigo em seis categorias |
-
-<img src="docs/resultado.png" alt="Resultado de um perfil: nome, números do ano, botão Assistir com trilha, faixa da trilha e campo para desafiar alguém">
 
 ## Música do começo ao fim
 
@@ -70,7 +67,7 @@ O site tem trilha sonora: ela começa no primeiro clique ou tecla (os navegadore
 
 <img src="docs/modo-historia.png" alt="Modo história: cartão de deploy na sexta em tela cheia, com barras de progresso e controles">
 
-Os cartões passam em tela cheia, como stories, trocando a cada dois compassos da música. A trilha é composta no seu navegador a partir dos seus números:
+Assim que você clica em analisar, a história abre em tela cheia: os cartões passam como stories, trocando a cada dois compassos da música, e terminam num final animado no estilo da retrospectiva do Spotify, com a sua foto, os números contando e o seu perfil. A trilha é composta no seu navegador a partir dos seus números:
 
 - **Cada compasso é um mês.** Mês cheio vira oito notas; mês parado fica só no acorde.
 - **O horário vira melodia.** Commit à noite canta uma oitava acima.
@@ -79,24 +76,22 @@ Os cartões passam em tela cheia, como stories, trocando a cada dois compassos d
 
 ## Versus
 
-Digite dois perfis na seção **Quem levou o ano?**, ou use **Desafiar alguém** no seu resultado. O commitei compara commits, dias ativos, maior sequência, madrugada, deploy na sexta e estrelas, e gera um cartão para postar.
+<img src="docs/versus.png" alt="Nove cartões de versus entre dois perfis: capa, commits, dias ativos, sequência, relógio biológico, deploy na sexta, estrelas, estilo de jogo e resultado">
 
-## Repositórios privados
+Digite dois perfis em **Quem levou o ano?**, ou use **Desafie alguém** no final da sua história. São nove cartões frente a frente, com a foto dos dois: capa, commits, dias ativos, maior sequência, relógio biológico, deploy na sexta, estrelas, estilo de jogo e o resultado. O final animado mostra as fotos lado a lado, o placar subindo categoria por categoria e a coroa caindo na cabeça de quem venceu.
 
-O GitHub só mostra o que é público. Para contar os projetos da empresa sem expor nada, o site mostra um comando para você rodar na pasta dos seus projetos:
+<img src="docs/final-versus.png" width="420" alt="Final animado do versus: as duas fotos, coroa no vencedor, placar por categoria e painel para baixar o vídeo">
 
-```bash
-# macOS e Linux (o site gera o comando com o ano certo)
-for d in $(find . -maxdepth 4 -name .git -prune -exec dirname {} \;); do git -C "$d" log --branches --remotes --no-merges --numstat --author="$(git config user.email)" --since=2026-01-01 --until=2027-01-01 --format="@@%H%x1f%aI%x1f%s%x1f$(basename "$(dirname "$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)")")"; done > commitei.txt
-```
+## Vídeo para postar
 
-Depois é só soltar o `commitei.txt` no site. O arquivo é lido pelo navegador e não vai para lugar nenhum. Ele traz só datas, mensagens, nomes de repositório e contagem de linhas, sem código. O site também tem a versão para Windows (PowerShell).
+No fim de cada história (perfil ou versus) tem o botão **Baixar vídeo**: os cartões passam com transição, o final animado fecha, e a trilha toca por baixo. O vídeo é gravado no seu navegador, em tempo real, em MP4 (H.264) 1080×1350 quando o navegador permite, ou em WebM.
 
 ## Limites, sem letra miúda
 
-- Pelo @ entram só **commits públicos** que o GitHub associa ao seu perfil, na branch principal de cada repositório. Merges não contam.
+- Entram só **commits públicos** que o GitHub associa ao seu perfil, na branch principal de cada repositório. Merges não contam.
 - Sem login, o GitHub permite **10 buscas por minuto** e 1.000 resultados por busca. Perfis com muitos commits levam mais tempo, e o site espera a liberação sozinho, com contagem regressiva.
-- Pelo @, a linguagem vem do repositório, e não das linhas alteradas. Na importação, vem das linhas.
+- A linguagem vem do repositório, e não das linhas alteradas.
+- O vídeo é gravado em tempo real: deixe a aba aberta até terminar (de 30 a 45 segundos).
 - O horário é o relógio gravado em cada commit: quem commitou às 23h em Tóquio aparece como 23h.
 - Os feriados seguem o calendário nacional, mais Carnaval e Corpus Christi. Consciência Negra entra a partir de 2024.
 - A "mensagem mais desesperada", o "criou ou consertou" e os perfis são regras simples, sem IA.
@@ -117,9 +112,9 @@ npm run build      # gera dist/
 
 | Pasta | Papel |
 | --- | --- |
-| `src/core` | Estatísticas, feriados, cartões em SVG e composição da trilha (sem DOM) |
-| `src/dados` | Cliente da API do GitHub e leitor do log importado |
-| `src/ui` | Síntese do som, modo história e exportação em PNG |
+| `src/core` | Estatísticas, feriados, cartões de perfil e de versus em SVG, composição da trilha (sem DOM) |
+| `src/dados` | Cliente da API do GitHub (paginação, cota e limite secundário) |
+| `src/ui` | Síntese do som, modo história, final animado em canvas, vídeo e PNG |
 | `src/main.ts` | A página |
 
 Fluxo de branches: o trabalho entra em `develop`, e a `main` recebe o que vai para o ar. Cada push na `main` publica o site na branch `gh-pages`.

@@ -1,14 +1,16 @@
 import './estilo.css';
 import { calcular } from './core/stats';
 import { commitsDeDemonstracao } from './core/demo';
-import { renderCartoes, resumoDe } from './core/render';
+import { renderCartoes } from './core/render';
+import { renderVersus } from './core/versus';
 import { comporTrilha, type Composicao } from './core/musica';
-import type { Cartao, OpcoesCartao, Resumo, Stats } from './core/tipos';
+import type { Cartao, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
-import { comandoUnix, comandoWindows, lerLog } from './dados/importar';
 import { Tocador, gerarWav } from './ui/som';
-import { baixarBlob, copiarPng, paraPng } from './ui/imagem';
-import { criarHistoria } from './ui/historia';
+import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
+import { criarHistoria, type ConteudoHistoria } from './ui/historia';
+import { cenaPerfil, cenaVersus, type Cena } from './ui/final';
+import { formatoDeVideo, gravarVideo } from './ui/video';
 
 const hoje = new Date();
 const ANO = hoje.getMonth() === 0 ? hoje.getFullYear() - 1 : hoje.getFullYear();
@@ -153,171 +155,189 @@ botaoSom.addEventListener('click', () => ligarSom(!(somLigado && musica.tocando)
 $('ouvir-exemplo').addEventListener('click', () => ligarSom(!(somLigado && musica.tocando)));
 atualizarBotaoSom();
 
-// ---------- Estado do resultado ----------
-interface Atual {
+// ---------- Análise em tela cheia ----------
+interface Analise {
+  tipo: 'perfil' | 'versus';
   stats: Stats;
-  perfil: Perfil | null;
+  rival: Stats | null;
+  cartoes: Cartao[];
   trilha: Composicao;
-  rival: Resumo | null;
+  cena: Cena;
+  rotulo: string;
 }
 
-let atual: Atual | null = null;
-let cartoes: Cartao[] = [];
-const opcoes: Omit<OpcoesCartao, 'rival'> = { nome: '', mostrarRepos: false, mensagem: 0 };
+let atual: Analise | null = null;
 let controle: AbortController | null = null;
+let gravando: AbortController | null = null;
 let timerEspera = 0;
 
 const historia = criarHistoria({
-  cartoes: () => cartoes,
   somLigado: () => somLigado,
   ligarSom,
   pausarSom,
-  bpm: () => atual?.trilha.bpm ?? 90,
+  bpm: () => atual?.trilha.bpm ?? trilhaAtual.bpm,
   baixar: (i) => baixar(i),
   avisar,
+  aoCancelar: () => { controle?.abort(); gravando?.abort(); },
+  aoFechar: () => {
+    gravando?.abort();
+    $('rever').hidden = !atual;
+    if (atual) $('rever').textContent = atual.tipo === 'versus' ? `▶ Rever o versus` : `▶ Rever ${atual.stats.usuario ? `@${atual.stats.usuario}` : 'o exemplo'}`;
+  },
 });
 
 function nomeArquivo(i: number): string {
-  return `commitei-${atual?.stats.ano ?? ANO}-${String(i + 1).padStart(2, '0')}-${cartoes[i].id}.png`;
+  const base = atual?.stats.usuario || 'exemplo';
+  return `commitei-${base}-${String(i + 1).padStart(2, '0')}-${atual!.cartoes[i].id}.png`;
 }
 
 async function baixar(i: number): Promise<void> {
-  baixarBlob(await paraPng(cartoes[i].svg), nomeArquivo(i));
-}
-
-function desenharCartoes(): void {
   if (!atual) return;
-  cartoes = renderCartoes(atual.stats, { ...opcoes, rival: atual.rival });
-  $('contagem').textContent = `${cartoes.length} cartões. Clique em um para ver em tela cheia.`;
-  $('grade-cartoes').innerHTML = cartoes.map((c, i) => `
-    <figure class="cartao" style="animation-delay:${Math.min(i, 10) * 40}ms">
-      <button type="button" class="cartao-abrir" data-abrir="${i}" aria-label="Abrir o cartão ${i + 1}, ${c.titulo}, em tela cheia">${c.svg}</button>
-      <figcaption><span>${i + 1}. ${c.titulo}</span><div>
-        <button type="button" class="botao pequeno" data-baixar="${i}">PNG</button>
-        <button type="button" class="botao fantasma pequeno" data-copiar="${i}">Copiar</button>
-      </div></figcaption>
-    </figure>`).join('');
+  baixarBlob(await paraPng(atual.cartoes[i].svg), nomeArquivo(i));
 }
 
-$('grade-cartoes').addEventListener('click', (e) => {
-  const alvo = e.target as HTMLElement;
-  const abrir = alvo.closest<HTMLElement>('[data-abrir]');
-  if (abrir) { historia.abrir(Number(abrir.dataset.abrir), false); return; }
-  const b = alvo.closest<HTMLButtonElement>('[data-baixar],[data-copiar]');
-  if (!b) return;
-  b.disabled = true;
-  const i = Number(b.dataset.baixar ?? b.dataset.copiar);
-  const acao = b.dataset.baixar !== undefined
-    ? baixar(i)
-    : copiarPng(cartoes[i].svg).then(() => avisar('Imagem copiada. É só colar no post.'), () => avisar('Seu navegador não deixou copiar. Use "PNG".'));
-  acao.catch((er: Error) => avisar(er.message)).finally(() => { b.disabled = false; });
-});
+function botaoAcao(texto: string, classe: string, aoClicar: (b: HTMLButtonElement) => void | Promise<void>): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = classe;
+  b.textContent = texto;
+  b.addEventListener('click', () => { void aoClicar(b); });
+  return b;
+}
 
-function contarAte(el: HTMLElement, alvo: number): void {
-  if (reduzir || alvo < 10) { el.textContent = alvo.toLocaleString('pt-BR'); return; }
-  const inicio = performance.now();
-  const passo = (agora: number): void => {
-    const p = Math.min(1, (agora - inicio) / 1100);
-    el.textContent = Math.round(alvo * (1 - Math.pow(1 - p, 3))).toLocaleString('pt-BR');
-    if (p < 1) requestAnimationFrame(passo);
+function montarAcoes(a: Analise): HTMLElement {
+  const painel = document.createElement('div');
+  painel.className = 'acoes-finais';
+  const titulo = document.createElement('p');
+  titulo.className = 'acoes-titulo';
+  titulo.textContent = a.tipo === 'versus' ? 'Poste o resultado e marque o seu rival.' : 'Pronto. Agora é só postar.';
+  const linha = document.createElement('div');
+  linha.className = 'acoes-linha';
+  const nota = document.createElement('p');
+  nota.className = 'acoes-nota';
+
+  const video = botaoAcao('Baixar vídeo', 'botao', async (b) => {
+    if (!formatoDeVideo()) { avisar('Seu navegador não grava vídeo. Tente no Chrome, no Edge ou no Firefox.'); return; }
+    gravando?.abort();
+    gravando = new AbortController();
+    b.disabled = true;
+    nota.textContent = 'Gravando em tempo real. Deixe esta aba aberta até terminar.';
+    try {
+      const imagens = await Promise.all(a.cartoes.map((c) => svgParaImagem(c.svg)));
+      const v = await gravarVideo(imagens, a.cena, a.trilha, (p) => { b.textContent = `Gravando ${Math.round(p * 100)}%`; }, gravando.signal);
+      baixarBlob(v.blob, `commitei-${a.stats.usuario || 'exemplo'}${a.rival ? `-vs-${a.rival.usuario}` : ''}-${a.stats.ano}.${v.extensao}`);
+      nota.textContent = v.extensao === 'webm' ? 'Vídeo em WebM. Se a rede social recusar, converta para MP4.' : 'Vídeo pronto, com a trilha.';
+    } catch (e) {
+      nota.textContent = (e as Error).name === 'AbortError' ? 'Gravação cancelada.' : (e as Error).message;
+    } finally {
+      b.disabled = false;
+      b.textContent = 'Baixar vídeo';
+    }
+  });
+  const cartoes = botaoAcao('Baixar cartões', 'botao fantasma', async (b) => {
+    b.disabled = true;
+    try {
+      for (let i = 0; i < a.cartoes.length; i++) {
+        b.textContent = `Baixando ${i + 1}/${a.cartoes.length}`;
+        await baixar(i);
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    } catch (e) { avisar((e as Error).message); } finally { b.disabled = false; b.textContent = 'Baixar cartões'; }
+  });
+  const link = botaoAcao('Copiar link', 'botao fantasma', async () => {
+    if (a.stats.fonte !== 'github') { avisar('O exemplo não tem link. Analise um perfil do GitHub.'); return; }
+    try { await navigator.clipboard.writeText(window.location.href); avisar('Link copiado. Quem abrir vê o mesmo resultado.'); }
+    catch { avisar(window.location.href); }
+  });
+  const trilha = botaoAcao('Baixar trilha', 'botao fantasma', async (b) => {
+    b.disabled = true;
+    try { baixarBlob(await gerarWav(a.trilha), `commitei-${a.stats.usuario || 'exemplo'}-trilha.wav`); }
+    catch (e) { avisar((e as Error).message); } finally { b.disabled = false; }
+  });
+  const denovo = botaoAcao('Ver de novo', 'botao fantasma', () => historia.abrir(conteudoDe(a)));
+  linha.append(video, cartoes, link, trilha, denovo);
+  painel.append(titulo, linha, nota);
+
+  if (a.tipo === 'perfil') {
+    const form = document.createElement('form');
+    form.className = 'acoes-desafio';
+    form.noValidate = true;
+    form.innerHTML = `<label for="desafio-rival">Desafie alguém</label><div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="desafio-rival" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario-do-amigo"><button class="botao" type="submit">Comparar</button></div>`;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const b = usuarioValido((form.querySelector('input') as HTMLInputElement).value);
+      if (!b) { nota.textContent = 'Digite o usuário do GitHub de quem você quer desafiar.'; return; }
+      if (a.stats.usuario && b.toLowerCase() === a.stats.usuario.toLowerCase()) { nota.textContent = 'Escolha outra pessoa.'; return; }
+      void analisarVersus(a.stats.usuario || 'ana', b, a.stats.fonte === 'demo' ? { stats: a.stats, perfil: { usuario: 'ana', nome: 'Ana', avatar: '', estrelas: 48 }, foto: null } : null);
+    });
+    painel.append(form);
+  }
+  return painel;
+}
+
+function conteudoDe(a: Analise): ConteudoHistoria {
+  return { cartoes: a.cartoes, cena: a.cena, acoes: montarAcoes(a), rotulo: a.rotulo };
+}
+
+function apresentar(a: Analise): void {
+  atual = a;
+  trocarTrilha(a.trilha);
+  $('rever').hidden = true;
+  historia.abrir(conteudoDe(a));
+}
+
+// ---------- Busca no GitHub ----------
+interface Carregado { stats: Stats; perfil: Perfil; foto: string | null }
+
+function progressoDe(prefixo: string, base: number, faixa: number): (p: Progresso) => void {
+  return (p) => {
+    clearInterval(timerEspera);
+    const pct = p.total ? base + (p.recebidos / p.total) * faixa : base;
+    historia.carregando(prefixo, p.total ? `${p.recebidos.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} commits` : '', pct);
   };
-  requestAnimationFrame(passo);
 }
 
-function mostrarResultado(stats: Stats, perfil: Perfil | null, rival: Resumo | null = null): void {
-  const trilha = comporTrilha(stats);
-  atual = { stats, perfil, trilha, rival };
-  trocarTrilha(trilha);
-  opcoes.nome = stats.nome;
-  opcoes.mensagem = 0;
-  $('carregando').hidden = true;
-  $('painel-resultado').hidden = false;
-
-  const avatar = $<HTMLImageElement>('avatar');
-  avatar.hidden = !perfil;
-  if (perfil) avatar.src = `${perfil.avatar}${perfil.avatar.includes('?') ? '&' : '?'}s=176`;
-  $('fonte-dados').textContent =
-    stats.fonte === 'github' ? `@${stats.usuario}, commits públicos de ${stats.ano}`
-    : stats.fonte === 'log' ? `Importado do seu computador, ${stats.ano}`
-    : `Exemplo com dados inventados, ${stats.ano}`;
-  const nome = stats.nome ? stats.nome.charAt(0).toUpperCase() + stats.nome.slice(1) : '';
-  $('titulo-resultado').textContent = nome ? `${nome} em ${stats.ano}` : `Seu ${stats.ano}`;
-  const numeros: [number, string][] = [[stats.total, 'commits'], [stats.dias, 'dias ativos'], [stats.sequencia.dias, 'dias seguidos'], [stats.nRepos, 'repositórios']];
-  if (stats.estrelas !== null) numeros.push([stats.estrelas, 'estrelas']);
-  $('numeros').innerHTML = numeros.map(([, r]) => `<li><strong>0</strong>${r}</li>`).join('');
-  $('numeros').querySelectorAll('strong').forEach((el, i) => contarAte(el, numeros[i][0]));
-
-  $('trilha-nome').textContent = trilha.nome;
-  $('trilha-info').textContent = `${trilha.tom}, ${trilha.bpm} bpm, ${Math.round(trilha.segundos)} s`;
-  $<HTMLInputElement>('nome-cartao').value = stats.nome;
-  $<HTMLInputElement>('mostrar-repos').checked = false;
-  opcoes.mostrarRepos = false;
-
-  const seletor = $<HTMLSelectElement>('mensagem');
-  seletor.innerHTML = '';
-  $('bloco-mensagem').hidden = !stats.desesperadas.length;
-  stats.desesperadas.forEach((m, i) => seletor.add(new Option(`${m.msg.length > 48 ? `${m.msg.slice(0, 47)}…` : m.msg} (${m.data.slice(8, 10)}/${m.data.slice(5, 7)})`, String(i))));
-  if (stats.desesperadas.length) seletor.add(new Option('Não mostrar esse cartão', '-1'));
-
-  desenharCartoes();
-  $('resultado').scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'start' });
-}
-
-// ---------- Carregar do GitHub ----------
-function mostrarCarregando(titulo: string): void {
-  $('resultado').hidden = false;
-  $('painel-resultado').hidden = true;
-  $('carregando').hidden = false;
-  $('carregando-titulo').textContent = titulo;
-  $('carregando-detalhe').textContent = '';
-  $('barra-progresso').style.width = '4%';
-  $('resultado').scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'start' });
-}
-
-function progresso(p: Progresso): void {
-  clearInterval(timerEspera);
-  const pct = p.total ? Math.min(96, 8 + (p.recebidos / p.total) * 88) : 10;
-  $('barra-progresso').style.width = `${pct}%`;
-  $('carregando-detalhe').textContent = p.total ? `${p.recebidos.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} commits` : '';
-}
-
-function contagemEspera(ate: number): void {
-  clearInterval(timerEspera);
-  const atualizar = (): void => {
-    const s = Math.max(0, Math.ceil((ate - Date.now()) / 1000));
-    $('carregando-detalhe').textContent = `O GitHub pediu uma pausa entre as buscas. Continuo sozinho em ${s} s.`;
-    if (s <= 0) clearInterval(timerEspera);
+function contagemEspera(titulo: string): (ate: number) => void {
+  return (ate) => {
+    clearInterval(timerEspera);
+    const atualizar = (): void => {
+      const s = Math.max(0, Math.ceil((ate - Date.now()) / 1000));
+      historia.carregando(titulo, `O GitHub pediu uma pausa entre as buscas. Continuo sozinho em ${s} s.`);
+      if (s <= 0) clearInterval(timerEspera);
+    };
+    atualizar();
+    timerEspera = window.setInterval(atualizar, 500);
   };
-  atualizar();
-  timerEspera = window.setInterval(atualizar, 500);
 }
 
-const CACHE = 'commitei:v1:';
-function lerCache(usuario: string, ano: number): { stats: Stats; perfil: Perfil } | null {
+const CACHE = 'commitei:v2:';
+function lerCache(usuario: string): Carregado | null {
   try {
-    const bruto = sessionStorage.getItem(`${CACHE}${usuario.toLowerCase()}:${ano}`);
+    const bruto = sessionStorage.getItem(`${CACHE}${usuario.toLowerCase()}:${ANO}`);
     return bruto ? JSON.parse(bruto) : null;
   } catch { return null; }
 }
-function gravarCache(usuario: string, ano: number, valor: { stats: Stats; perfil: Perfil }): void {
-  try { sessionStorage.setItem(`${CACHE}${usuario.toLowerCase()}:${ano}`, JSON.stringify(valor)); } catch { /* sem espaço: segue sem cache */ }
+function gravarCache(usuario: string, valor: Carregado): void {
+  try { sessionStorage.setItem(`${CACHE}${usuario.toLowerCase()}:${ANO}`, JSON.stringify(valor)); }
+  catch { /* sem espaço: segue sem cache */ }
 }
 
-async function buscarStats(usuario: string, sinal: AbortSignal, titulo: string): Promise<{ stats: Stats; perfil: Perfil }> {
-  const cache = lerCache(usuario, ANO);
+async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90): Promise<Carregado> {
+  const cache = lerCache(usuario);
   if (cache) return cache;
-  $('carregando-titulo').textContent = titulo;
-  const cliente = new ClienteGithub(undefined, contagemEspera);
+  const titulo = `Lendo os commits de @${usuario}`;
+  historia.carregando(`Procurando @${usuario}`, '', base + 2);
+  const cliente = new ClienteGithub(undefined, contagemEspera(titulo));
   const { perfil, repos } = await cliente.perfil(usuario, sinal);
-  $('carregando-titulo').textContent = `Lendo os commits de @${perfil.usuario}`;
-  const commits = await cliente.commits(perfil.usuario, ANO, progresso, sinal);
+  const foto = fotoComoDataUrl(`${perfil.avatar}${perfil.avatar.includes('?') ? '&' : '?'}s=320`, sinal);
+  const commits = await cliente.commits(perfil.usuario, ANO, progressoDe(titulo, base + 4, faixa - 8), sinal);
   if (commits.length) {
-    $('carregando-detalhe').textContent = 'Descobrindo as linguagens';
+    historia.carregando(titulo, 'Descobrindo as linguagens', base + faixa - 3);
     await cliente.linguagens(commits, repos, sinal);
   }
   const stats = calcular(commits, { ano: ANO, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github', estrelas: perfil.estrelas });
-  const valor = { stats, perfil };
-  gravarCache(usuario, ANO, valor);
+  const valor: Carregado = { stats, perfil, foto: await foto };
+  gravarCache(usuario, valor);
   return valor;
 }
 
@@ -329,53 +349,61 @@ function atualizarEndereco(usuario: string | null, rival: string | null): void {
   history.replaceState(null, '', url);
 }
 
-function mensagemDeErro(e: unknown): string {
-  if (e instanceof ErroGithub) return e.message;
-  return 'Algo deu errado ao falar com o GitHub. Tente de novo.';
+function falhou(e: unknown, campo: string): void {
+  clearInterval(timerEspera);
+  if ((e as Error).name === 'AbortError') return;
+  historia.fechar();
+  $(campo).textContent = e instanceof ErroGithub ? e.message : 'Algo deu errado ao falar com o GitHub. Tente de novo.';
+  $(campo).scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'center' });
 }
 
-async function carregar(usuario: string, rival: string | null = null, erroEm = 'erro-perfil'): Promise<void> {
+async function analisarPerfil(usuario: string): Promise<void> {
   controle?.abort();
   controle = new AbortController();
-  const sinal = controle.signal;
-  $(erroEm).textContent = '';
-  mostrarCarregando(`Procurando @${usuario}`);
+  $('erro-perfil').textContent = '';
+  historia.carregando(`Procurando @${usuario}`);
   try {
-    const eu = await buscarStats(usuario, sinal, `Procurando @${usuario}`);
-    if (!eu.stats.total) throw new ErroGithub(`Não achei commits públicos de @${eu.perfil.usuario} em ${ANO}. Se o seu código é privado, use a importação logo abaixo.`, 'nao-encontrado');
-    let resumoRival: Resumo | null = null;
-    if (rival) {
-      $('barra-progresso').style.width = '4%';
-      const outro = await buscarStats(rival, sinal, `Procurando @${rival}`);
-      resumoRival = resumoDe(outro.stats, outro.stats.nome);
-    }
-    mostrarResultado(eu.stats, eu.perfil, resumoRival);
-    atualizarEndereco(eu.perfil.usuario, rival);
-    if (resumoRival) historia.abrir(cartoes.length - 1, false);
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') return;
-    $('resultado').hidden = !atual;
-    $('carregando').hidden = true;
-    if (atual) $('painel-resultado').hidden = false;
-    $(erroEm).textContent = mensagemDeErro(e);
-    if (erroEm === 'erro-perfil') $('usuario').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } finally {
+    const eu = await buscar(usuario, controle.signal);
+    if (!eu.stats.total) throw new ErroGithub(`Não achei commits públicos de @${eu.perfil.usuario} em ${ANO}.`, 'nao-encontrado');
+    historia.carregando('Montando os seus cartões', '', 98);
+    const trilha = comporTrilha(eu.stats);
+    const cena = cenaPerfil(eu.stats, await imagemDe(eu.foto), trilha);
     clearInterval(timerEspera);
+    atualizarEndereco(eu.perfil.usuario, null);
+    apresentar({ tipo: 'perfil', stats: eu.stats, rival: null, cartoes: renderCartoes(eu.stats), trilha, cena, rotulo: `resumo de @${eu.perfil.usuario}` });
+  } catch (e) {
+    falhou(e, 'erro-perfil');
   }
 }
 
-$('cancelar').addEventListener('click', () => {
+async function analisarVersus(a: string, b: string, jaTenho: Carregado | null = null): Promise<void> {
   controle?.abort();
-  $('carregando').hidden = true;
-  if (atual) $('painel-resultado').hidden = false;
-  else $('resultado').hidden = true;
-});
+  controle = new AbortController();
+  $('erro-versus').textContent = '';
+  historia.carregando(`Preparando @${a} vs @${b}`);
+  try {
+    const ladoA = jaTenho ?? (await buscar(a, controle.signal, 0, 48));
+    const ladoB = await buscar(b, controle.signal, 50, 48);
+    if (!ladoA.stats.total && !ladoB.stats.total) throw new ErroGithub(`Nenhum dos dois perfis tem commits públicos em ${ANO}.`, 'nao-encontrado');
+    historia.carregando('Montando o versus', '', 98);
+    const [imgA, imgB] = await Promise.all([imagemDe(ladoA.foto), imagemDe(ladoB.foto)]);
+    const cartoes = renderVersus({ stats: ladoA.stats, avatar: ladoA.foto }, { stats: ladoB.stats, avatar: ladoB.foto });
+    clearInterval(timerEspera);
+    if (ladoA.stats.fonte === 'github') atualizarEndereco(ladoA.perfil.usuario, ladoB.perfil.usuario);
+    apresentar({
+      tipo: 'versus', stats: ladoA.stats, rival: ladoB.stats, cartoes, trilha: comporTrilha(ladoA.stats.total >= ladoB.stats.total ? ladoA.stats : ladoB.stats),
+      cena: cenaVersus(ladoA.stats, ladoB.stats, imgA, imgB), rotulo: `@${ladoA.perfil.usuario} contra @${ladoB.perfil.usuario}`,
+    });
+  } catch (e) {
+    falhou(e, 'erro-versus');
+  }
+}
 
 $('form-perfil').addEventListener('submit', (e) => {
   e.preventDefault();
   const u = usuarioValido($<HTMLInputElement>('usuario').value);
   if (!u) { $('erro-perfil').textContent = 'Digite um usuário do GitHub, como joaocarpim.'; return; }
-  void carregar(u);
+  void analisarPerfil(u);
 });
 
 $('form-versus').addEventListener('submit', (e) => {
@@ -384,119 +412,52 @@ $('form-versus').addEventListener('submit', (e) => {
   const b = usuarioValido($<HTMLInputElement>('vs-b').value);
   if (!a || !b) { $('erro-versus').textContent = 'Preencha os dois usuários do GitHub.'; return; }
   if (a.toLowerCase() === b.toLowerCase()) { $('erro-versus').textContent = 'Escolha dois perfis diferentes.'; return; }
-  void carregar(a, b, 'erro-versus');
-});
-
-$('form-desafio').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!atual) return;
-  const b = usuarioValido($<HTMLInputElement>('rival').value);
-  if (!b) { $('erro-desafio').textContent = 'Digite o usuário do GitHub de quem você quer desafiar.'; return; }
-  const botao = (e.currentTarget as HTMLFormElement).querySelector('button')!;
-  botao.disabled = true;
-  $('erro-desafio').textContent = `Buscando @${b}…`;
-  controle?.abort();
-  controle = new AbortController();
-  try {
-    const cliente = new ClienteGithub(undefined, (ate) => { $('erro-desafio').textContent = `O GitHub pediu uma pausa. Continuo em ${Math.ceil((ate - Date.now()) / 1000)} s.`; });
-    let outro = lerCache(b, ANO);
-    if (!outro) {
-      const { perfil, repos } = await cliente.perfil(b, controle.signal);
-      const commits = await cliente.commits(perfil.usuario, ANO, (p) => { $('erro-desafio').textContent = `Lendo @${perfil.usuario}: ${p.recebidos} commits`; }, controle.signal);
-      if (commits.length) await cliente.linguagens(commits, repos, controle.signal);
-      outro = { stats: calcular(commits, { ano: ANO, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github', estrelas: perfil.estrelas }), perfil };
-      gravarCache(b, ANO, outro);
-    }
-    atual.rival = resumoDe(outro.stats, outro.stats.nome);
-    $('erro-desafio').textContent = '';
-    desenharCartoes();
-    if (atual.stats.fonte === 'github') atualizarEndereco(atual.stats.usuario, outro.perfil.usuario);
-    historia.abrir(cartoes.length - 1, false);
-  } catch (er) {
-    if ((er as Error).name !== 'AbortError') $('erro-desafio').textContent = mensagemDeErro(er);
-  } finally {
-    botao.disabled = false;
-  }
+  void analisarVersus(a, b);
 });
 
 $('ver-exemplo').addEventListener('click', () => {
-  $('resultado').hidden = false;
-  mostrarResultado(statsExemplo, null);
+  const cena = cenaPerfil(statsExemplo, null, trilhaExemplo);
+  apresentar({ tipo: 'perfil', stats: statsExemplo, rival: null, cartoes: cartoesExemplo, trilha: trilhaExemplo, cena, rotulo: 'resumo do exemplo' });
 });
 
-// ---------- Ajustes e ações ----------
-$<HTMLInputElement>('nome-cartao').addEventListener('input', (e) => { opcoes.nome = (e.target as HTMLInputElement).value; desenharCartoes(); });
-$<HTMLInputElement>('mostrar-repos').addEventListener('change', (e) => { opcoes.mostrarRepos = (e.target as HTMLInputElement).checked; desenharCartoes(); });
-$<HTMLSelectElement>('mensagem').addEventListener('change', (e) => { opcoes.mensagem = Number((e.target as HTMLSelectElement).value); desenharCartoes(); });
-$('assistir').addEventListener('click', () => historia.abrir(0, true));
-$('assistir-mudo').addEventListener('click', () => historia.abrir(0, false));
-$('copiar-link').addEventListener('click', async () => {
-  if (atual?.stats.fonte !== 'github') { avisar('O link só funciona para perfis do GitHub. Importações ficam só no seu navegador.'); return; }
-  try { await navigator.clipboard.writeText(window.location.href); avisar('Link copiado. Quem abrir vê o mesmo resultado.'); }
-  catch { avisar(window.location.href); }
-});
-$('baixar-todos').addEventListener('click', async (e) => {
-  const b = e.currentTarget as HTMLButtonElement;
-  b.disabled = true;
-  try {
-    for (let i = 0; i < cartoes.length; i++) {
-      await baixar(i);
-      await new Promise((r) => setTimeout(r, 350));
+$('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
+
+// ---------- Estrela no repositório ----------
+(function estrela(): void {
+  fetch('https://api.github.com/repos/joaocarpim/commitei', { headers: { Accept: 'application/vnd.github+json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((repo: { stargazers_count: number; forks_count: number; description: string | null } | null) => {
+      if (!repo) return;
+      $('repo-estrelas').textContent = repo.stargazers_count.toLocaleString('pt-BR');
+      $('repo-forks').textContent = repo.forks_count.toLocaleString('pt-BR');
+      if (repo.description) $('repo-desc').textContent = repo.description;
+    })
+    .catch(() => { /* sem rede: fica o texto padrão */ });
+
+  const mascote = $('mascote');
+  const festa = (): void => {
+    if (reduzir) return;
+    mascote.classList.remove('pulou');
+    void mascote.offsetWidth;
+    mascote.classList.add('pulou');
+    const cores = ['#FFC529', '#FF3E8E', '#5BE49B', '#4F61F6', '#FFFFFF'];
+    for (let i = 0; i < 26; i++) {
+      const c = document.createElement('i');
+      c.className = 'confete';
+      const ang = (Math.PI * 2 * i) / 26 + Math.random() * 0.3;
+      const dist = 140 + Math.random() * 120;
+      c.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+      c.style.setProperty('--dy', `${Math.sin(ang) * dist - 60}px`);
+      c.style.setProperty('--giro', `${Math.random() * 720 - 360}deg`);
+      c.style.background = cores[i % cores.length];
+      mascote.appendChild(c);
+      setTimeout(() => c.remove(), 1200);
     }
-    avisar(`Pronto: ${cartoes.length} imagens baixadas.`);
-  } catch (er) { avisar((er as Error).message); } finally { b.disabled = false; }
-});
-$('baixar-trilha').addEventListener('click', async (e) => {
-  if (!atual) return;
-  const b = e.currentTarget as HTMLButtonElement;
-  b.disabled = true;
-  try {
-    baixarBlob(await gerarWav(atual.trilha), `commitei-${atual.stats.ano}-trilha.wav`);
-    avisar('Trilha baixada. Dá para usar no vídeo do post.');
-  } catch (er) { avisar((er as Error).message); } finally { b.disabled = false; }
-});
-
-// ---------- Importação ----------
-let aba: 'unix' | 'windows' = /Win/i.test(navigator.platform) ? 'windows' : 'unix';
-function mostrarComando(): void {
-  $('comando').textContent = aba === 'unix' ? comandoUnix(ANO) : comandoWindows(ANO);
-  document.querySelectorAll<HTMLButtonElement>('.abas button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === aba)));
-  $('painel-comando').setAttribute('aria-labelledby', `aba-${aba}`);
-}
-document.querySelectorAll<HTMLButtonElement>('.abas button').forEach((b) => b.addEventListener('click', () => { aba = b.dataset.aba as typeof aba; mostrarComando(); }));
-mostrarComando();
-$('copiar-comando').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('comando').textContent || ''); avisar('Comando copiado. Cole no terminal, na pasta dos seus projetos.'); }
-  catch { avisar('Selecione o comando e copie manualmente.'); }
-});
-
-function importar(arquivo: File): void {
-  if (arquivo.size > 80 * 1024 * 1024) { avisar('Arquivo grande demais. Rode o comando numa pasta menor.'); return; }
-  const leitor = new FileReader();
-  leitor.onload = () => {
-    const commits = lerLog(String(leitor.result), ANO);
-    if (!commits.length) { avisar(`Não achei commits de ${ANO} nesse arquivo. Confira se ele veio do comando acima.`); return; }
-    controle?.abort();
-    $('resultado').hidden = false;
-    mostrarResultado(calcular(commits, { ano: ANO, nome: '', fonte: 'log' }), null);
-    atualizarEndereco(null, null);
   };
-  leitor.onerror = () => avisar('Não consegui ler o arquivo.');
-  leitor.readAsText(arquivo);
-}
-const soltar = $('soltar');
-$<HTMLInputElement>('arquivo-log').addEventListener('change', (e) => {
-  const input = e.target as HTMLInputElement;
-  if (input.files?.[0]) importar(input.files[0]);
-  input.value = '';
-});
-['dragenter', 'dragover'].forEach((ev) => soltar.addEventListener(ev, (e) => { e.preventDefault(); soltar.classList.add('arrastando'); }));
-['dragleave', 'drop'].forEach((ev) => soltar.addEventListener(ev, () => soltar.classList.remove('arrastando')));
-soltar.addEventListener('drop', (e) => {
-  e.preventDefault();
-  const f = (e as DragEvent).dataTransfer?.files[0];
-  if (f) importar(f);
-});
+  mascote.addEventListener('pointerenter', festa);
+  $('dar-estrela').addEventListener('click', festa);
+  $('cartao-repo').addEventListener('pointerenter', festa);
+})();
 
 // ---------- Movimento: batida e rolagem ----------
 (function movimento(): void {
@@ -552,7 +513,7 @@ if (!reduzir && 'IntersectionObserver' in window) {
     for (const it of itens) if (it.isIntersecting) { it.target.classList.add('visivel'); obs.unobserve(it.target); }
   }, { threshold: 0.15 });
   document.querySelectorAll('.secao .miolo').forEach((el) => { el.classList.add('revelar'); obs.observe(el); });
-  document.querySelectorAll<HTMLElement>('.destaques li, .comparar tbody tr, details, .regras li').forEach((el, i, todos) => {
+  document.querySelectorAll<HTMLElement>('.destaques li, .regras li, .repo-meta span').forEach((el, i, todos) => {
     const irmaos = [...todos].filter((x) => x.parentElement === el.parentElement);
     el.style.setProperty('--i', String(irmaos.indexOf(el)));
     el.classList.add('cascata');
@@ -564,7 +525,11 @@ if (!reduzir && 'IntersectionObserver' in window) {
 const params = new URLSearchParams(window.location.search);
 const inicial = usuarioValido(params.get('u') || '');
 const rivalInicial = usuarioValido(params.get('vs') || '');
-if (inicial) {
+if (inicial && rivalInicial) {
+  $<HTMLInputElement>('vs-a').value = inicial;
+  $<HTMLInputElement>('vs-b').value = rivalInicial;
+  void analisarVersus(inicial, rivalInicial);
+} else if (inicial) {
   $<HTMLInputElement>('usuario').value = inicial;
-  void carregar(inicial, rivalInicial);
+  void analisarPerfil(inicial);
 }
