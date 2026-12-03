@@ -1,0 +1,133 @@
+import { calcular } from '../src/core/stats';
+import { ClienteGithub, ErroGithub, usuarioValido, type Perfil } from '../src/dados/github';
+import type { Comunidade, Stats } from '../src/core/tipos';
+
+// Peças compartilhadas pelas funções da Vercel.
+
+export interface Carregado { stats: Stats; perfil: Perfil; foto: string | null }
+
+export const SITE = process.env.COMMITEI_SITE_URL || 'https://joaocarpim.github.io/commitei/';
+
+export function anoPadrao(): number {
+  const hoje = new Date();
+  return hoje.getUTCMonth() === 0 ? hoje.getUTCFullYear() - 1 : hoje.getUTCFullYear();
+}
+
+export function lerAno(url: URL): number {
+  const ano = Number(url.searchParams.get('ano'));
+  return Number.isInteger(ano) && ano >= 2008 && ano <= anoPadrao() + 1 ? ano : anoPadrao();
+}
+
+export function lerUsuario(url: URL, nome = 'u'): string | null {
+  return usuarioValido(url.searchParams.get(nome) || '');
+}
+
+export function json(corpo: unknown, status = 200, cacheSeg = 21600): Response {
+  return new Response(JSON.stringify(corpo), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': '*',
+      'cache-control': status === 200 ? `public, s-maxage=${cacheSeg}, stale-while-revalidate=86400` : 'no-store',
+    },
+  });
+}
+
+// ---------- Redis (Upstash), opcional ----------
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+export const temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
+
+async function redis<T = unknown>(comandos: (string | number)[][]): Promise<T[] | null> {
+  if (!temRedis) return null;
+  try {
+    const r = await fetch(`${REDIS_URL}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify(comandos.map((c) => c.map(String))),
+    });
+    if (!r.ok) return null;
+    const dados = (await r.json()) as { result: T }[];
+    return dados.map((d) => d.result);
+  } catch {
+    return null;
+  }
+}
+
+// ---------- GitHub com token do servidor ----------
+const memoria = new Map<string, { quando: number; valor: Carregado }>();
+const SEIS_HORAS = 6 * 3600 * 1000;
+
+function cliente(): ClienteGithub {
+  const token = process.env.GITHUB_TOKEN;
+  const buscar: typeof fetch = (entrada, init = {}) => {
+    const headers = new Headers(init.headers);
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    headers.set('User-Agent', 'commitei');
+    return fetch(entrada, { ...init, headers });
+  };
+  return new ClienteGithub(buscar);
+}
+
+async function fotoBase64(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}s=320`);
+    if (!r.ok) return null;
+    const tipo = (r.headers.get('content-type') || 'image/png').split(';')[0];
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(tipo)) return null;
+    const bytes = Buffer.from(await r.arrayBuffer());
+    return `data:${tipo};base64,${bytes.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+export async function obterPerfil(usuario: string, ano: number): Promise<Carregado> {
+  const chave = `perfil:${usuario.toLowerCase()}:${ano}`;
+  const local = memoria.get(chave);
+  if (local && Date.now() - local.quando < SEIS_HORAS) return local.valor;
+  const salvo = await redis<string | null>([['GET', chave]]);
+  if (salvo?.[0]) {
+    const valor = JSON.parse(salvo[0]) as Carregado;
+    memoria.set(chave, { quando: Date.now(), valor });
+    return valor;
+  }
+  const c = cliente();
+  const { perfil, repos } = await c.perfil(usuario);
+  const [commits, foto] = await Promise.all([c.commits(perfil.usuario, ano), fotoBase64(perfil.avatar)]);
+  if (commits.length) await c.linguagens(commits, repos);
+  const stats = calcular(commits, { ano, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github', estrelas: perfil.estrelas });
+  const valor: Carregado = { stats, perfil, foto };
+  memoria.set(chave, { quando: Date.now(), valor });
+  await redis([['SET', chave, JSON.stringify(valor), 'EX', 21600]]);
+  return valor;
+}
+
+// ---------- Comunidade: percentual de perfis abaixo em cada métrica ----------
+const METRICAS: [keyof Omit<Comunidade, 'amostra'>, (s: Stats) => number][] = [
+  ['total', (s) => s.total], ['dias', (s) => s.dias], ['sequencia', (s) => s.sequencia.dias], ['madrugada', (s) => s.madrugadaPct],
+];
+
+export async function comunidade(s: Stats): Promise<Comunidade | null> {
+  if (!temRedis || !s.total || !s.usuario) return null;
+  const membro = s.usuario.toLowerCase();
+  const comandos: (string | number)[][] = [];
+  for (const [nome, valor] of METRICAS) {
+    const chave = `comunidade:${s.ano}:${nome}`;
+    comandos.push(['ZADD', chave, valor(s), membro], ['ZCOUNT', chave, '-inf', `(${valor(s)}`], ['ZCARD', chave]);
+  }
+  const r = await redis<number>(comandos);
+  if (!r) return null;
+  const saida: Comunidade = { amostra: Number(r[2]), total: 0, dias: 0, sequencia: 0, madrugada: 0 };
+  METRICAS.forEach(([nome], i) => {
+    const abaixo = Number(r[i * 3 + 1]);
+    const total = Number(r[i * 3 + 2]);
+    saida[nome] = total > 1 ? Math.round((abaixo / (total - 1)) * 100) : 0;
+  });
+  return saida;
+}
+
+export function erroGithub(e: unknown): Response {
+  if (e instanceof ErroGithub) return json({ erro: e.message, tipo: e.tipo }, e.tipo === 'nao-encontrado' ? 404 : 503);
+  return json({ erro: 'Falha ao falar com o GitHub.' }, 500);
+}

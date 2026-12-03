@@ -1,0 +1,671 @@
+// Gerado por servidor/empacotar.mjs. Não edite: altere servidor/ e rode npm run api.
+
+// src/core/datas.ts
+function numeroDoDia(data) {
+  const [a, m, d] = data.split("-").map(Number);
+  return Math.round(Date.UTC(a, m - 1, d) / 864e5);
+}
+function dataDoNumero(n) {
+  return new Date(n * 864e5).toISOString().slice(0, 10);
+}
+function diaDaSemana(data) {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+}
+function diasNoAno(ano) {
+  return ano % 4 === 0 && ano % 100 !== 0 || ano % 400 === 0 ? 366 : 365;
+}
+
+// src/core/render.ts
+var L = 1080;
+var M = 84;
+var LARG = L - M * 2;
+function esc(s) {
+  return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u2028\u2029]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function fmt(n) {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+// src/core/conquistas.ts
+var dia = (s, mmdd) => s.porDia[`${s.ano}-${mmdd}`] || 0;
+var REGRAS = [
+  { id: "centena", nome: "Centen\xE1rio", descricao: "100 commits no ano", dica: "Chegue a 100 commits no ano", cor: "#4F61F6", teste: (s) => s.total >= 100 },
+  { id: "milhar", nome: "Mil e uma noites", descricao: "1.000 commits no ano", dica: "Chegue a 1.000 commits no ano", cor: "#6D3BF2", teste: (s) => s.total >= 1e3 },
+  { id: "semana", nome: "Semana cheia", descricao: "7 dias seguidos com commit", dica: "Commite 7 dias seguidos", cor: "#5BE49B", teste: (s) => s.sequencia.dias >= 7 },
+  { id: "mes", nome: "M\xEAs de ferro", descricao: "30 dias seguidos com commit", dica: "Commite 30 dias seguidos", cor: "#0F5B46", teste: (s) => s.sequencia.dias >= 30 },
+  { id: "coruja", nome: "Turno da noite", descricao: "50 commits depois da meia-noite", dica: "Fa\xE7a 50 commits entre 0h e 6h", cor: "#15152B", teste: (s) => s.madrugada >= 50 },
+  { id: "galo", nome: "Primeiro a chegar", descricao: "20% dos commits antes das 8h", dica: "Fa\xE7a 20% dos commits antes das 8h", cor: "#FF6A2B", teste: (s) => s.manhaCedoPct >= 0.2 },
+  { id: "sextou", nome: "Sem medo da sexta", descricao: "10 commits na sexta depois das 16h", dica: "Commite 10 vezes numa sexta depois das 16h", cor: "#FFC529", teste: (s) => s.sextou >= 10 },
+  { id: "feriado", nome: "Feriado? Que feriado?", descricao: "Commitou em feriado nacional", dica: "Commite num feriado nacional", cor: "#FF3E8E", teste: (s) => s.feriadoTotal > 0 },
+  { id: "natal", nome: "Papai Noel do c\xF3digo", descricao: "Commitou no Natal", dica: "Commite no dia 25 de dezembro", cor: "#E02424", teste: (s) => dia(s, "12-25") > 0 },
+  { id: "reveillon", nome: "Virada no terminal", descricao: "Commitou no \xFAltimo dia do ano", dica: "Commite no dia 31 de dezembro", cor: "#FFC529", teste: (s) => dia(s, "12-31") > 0 },
+  { id: "maratona", nome: "Maratona", descricao: "10 commits ou mais num dia s\xF3", dica: "Fa\xE7a 10 commits num dia s\xF3", cor: "#6D3BF2", teste: (s) => (s.diaInsano?.commits ?? 0) >= 10 },
+  { id: "fimdesemana", nome: "Plant\xE3o", descricao: "25% dos commits no fim de semana", dica: "Fa\xE7a 25% dos commits no s\xE1bado e no domingo", cor: "#0F5B46", teste: (s) => s.fimDeSemanaPct >= 0.25 },
+  { id: "segunda", nome: "Segunda? N\xE3o conhe\xE7o", descricao: "Nenhum commit numa segunda-feira", dica: "Passe o ano sem commitar numa segunda (com 50+ commits)", cor: "#4F61F6", teste: (s) => s.total >= 50 && s.semana[1] === 0 },
+  { id: "fix", nome: "Bombeiro", descricao: '30% dos commits com "fix"', dica: 'Use "fix" em 30% das mensagens', cor: "#FF6A2B", teste: (s) => s.total >= 20 && s.contagens.fix / s.total >= 0.3 },
+  { id: "poliglota", nome: "Poliglota", descricao: "4 linguagens ou mais", dica: "Mexa em 4 linguagens diferentes", cor: "#5BE49B", teste: (s) => s.idiomas.length >= 4 },
+  { id: "almoco", nome: "Marmita e merge", descricao: "15 commits na hora do almo\xE7o", dica: "Fa\xE7a 15 commits entre 12h e 13h", cor: "#FF3E8E", teste: (s) => s.almoco >= 15 }
+];
+function conquistas(s) {
+  return REGRAS.map((r) => ({ id: r.id, nome: r.nome, descricao: r.descricao, dica: r.dica, cor: r.cor, ganhou: s.total > 0 && r.teste(s) }));
+}
+var TOTAL_CONQUISTAS = REGRAS.length;
+
+// src/core/nivel.ts
+var NIVEIS = [
+  [0, "Estagi\xE1rio do Commit", "Todo s\xEAnior j\xE1 foi estagi\xE1rio. O primeiro push \xE9 o mais dif\xEDcil."],
+  [400, "J\xFAnior Destemido", "J\xE1 quebrou a produ\xE7\xE3o uma vez e aprendeu. Isso \xE9 crescer."],
+  [1200, "Pleno Confiante", "Entrega com const\xE2ncia. O time j\xE1 confia no seu merge."],
+  [2800, "S\xEAnior S\xE1bio", "Resolve antes de algu\xE9m perceber que estava quebrado."],
+  [5500, "Tech Lead Lend\xE1rio", "Os commits contam a hist\xF3ria do projeto, e muitos s\xE3o seus."],
+  [9e3, "Lenda do Git", "Quando voc\xEA commita, o GitHub sente."],
+  [15e3, "Mito do Merge", "Existe uma pasta s\xF3 com as suas hist\xF3rias de guerra."]
+];
+function xpDe(s) {
+  const selos = conquistas(s).filter((c) => c.ganhou).length;
+  return Math.round(s.total * 2 + s.dias * 8 + s.sequencia.dias * 15 + selos * 60 + Math.min(s.nRepos, 30) * 10);
+}
+function nivel(s) {
+  const xp = xpDe(s);
+  let i = 0;
+  while (i + 1 < NIVEIS.length && xp >= NIVEIS[i + 1][0]) i++;
+  const [piso, titulo, frase] = NIVEIS[i];
+  const prox = NIVEIS[i + 1] ?? null;
+  const teto = prox ? prox[0] : null;
+  const falta = teto ? teto - xp : 0;
+  const missoes = [];
+  if (teto) {
+    const diasFaltando = Math.ceil(falta / 8 / 2);
+    missoes.push({ id: "dias", texto: `Commitar em mais ${diasFaltando} dias diferentes`, xp: diasFaltando * 8 });
+    if (s.sequencia.dias < 30) {
+      const meta = s.sequencia.dias < 7 ? 7 : 30;
+      missoes.push({ id: "sequencia", texto: `Fazer uma sequ\xEAncia de ${meta} dias seguidos`, xp: (meta - s.sequencia.dias) * 15 });
+    }
+    const bloqueada = conquistas(s).find((c) => !c.ganhou);
+    if (bloqueada) missoes.push({ id: `selo-${bloqueada.id}`, texto: `Destravar "${bloqueada.nome}": ${bloqueada.dica.toLowerCase()}`, xp: 60 });
+    missoes.push({ id: "commits", texto: `Fazer mais ${Math.ceil(falta / 2 / 2)} commits`, xp: Math.ceil(falta / 2 / 2) * 2 });
+  }
+  return {
+    xp,
+    nivel: i + 1,
+    titulo,
+    frase,
+    piso,
+    teto,
+    proximo: prox ? prox[1] : null,
+    progresso: teto ? Math.min(1, (xp - piso) / (teto - piso)) : 1,
+    missoes
+  };
+}
+var TOTAL_NIVEIS = NIVEIS.length;
+
+// src/core/og.ts
+var nomeDe = (s) => s.usuario ? `@${s.usuario}` : s.nome || "Voc\xEA";
+function selo(s, tema = "escuro") {
+  const n = nivel(s);
+  const fundo = tema === "claro" ? "#FFFFFF" : "#0E0E24";
+  const texto = tema === "claro" ? "#15152B" : "#EEF1F6";
+  const mudo = tema === "claro" ? "#5B6078" : "#A6ABCC";
+  const fonte = "'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif";
+  const linha = (x, y, v, r) => `<text x="${x}" y="${y}" font-size="26" font-weight="800" fill="${texto}">${esc(v)}</text><text x="${x}" y="${y + 20}" font-size="12" fill="${mudo}">${esc(r)}</text>`;
+  const pct = Math.round(n.progresso * 100);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="195" viewBox="0 0 495 195" font-family="${fonte}" role="img" aria-label="${esc(`${nomeDe(s)} em ${s.ano}: ${s.total} commits, ${n.titulo}`)}"><rect x="0.5" y="0.5" width="494" height="194" rx="14" fill="${fundo}" stroke="${tema === "claro" ? "#E2E5EE" : "#2E2E62"}"/><path d="M24 40V26m10 14V20m10 20V30" stroke="#FFC529" stroke-width="4" stroke-linecap="round"/><text x="58" y="38" font-size="16" font-weight="800" fill="${texto}">${esc(`${nomeDe(s)} em ${s.ano}`)}</text><text x="471" y="38" font-size="12" fill="${mudo}" text-anchor="end">commitei</text><text x="24" y="78" font-size="20" font-weight="800" fill="#FFC529">${esc(n.titulo)}</text><text x="471" y="78" font-size="13" fill="${mudo}" text-anchor="end">${esc(s.persona.titulo)}</text><rect x="24" y="90" width="447" height="8" rx="4" fill="${tema === "claro" ? "#EEF1F6" : "#212150"}"/><rect x="24" y="90" width="${Math.max(8, 4.47 * pct)}" height="8" rx="4" fill="#FFC529"/>` + linha(24, 138, fmt(s.total), "commits") + linha(140, 138, fmt(s.dias), "dias ativos") + linha(256, 138, `${s.sequencia.dias}`, "dias seguidos") + linha(380, 138, `${fmt(n.xp)}`, "XP") + `<text x="24" y="182" font-size="11" fill="${mudo}">n\xEDvel ${n.nivel} de 7</text></svg>`;
+}
+
+// src/core/feriados.ts
+function pascoa(ano) {
+  const a = ano % 19;
+  const b = Math.floor(ano / 100);
+  const c = ano % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31);
+  const dia2 = (h + l - 7 * m + 114) % 31 + 1;
+  return Date.UTC(ano, mes - 1, dia2);
+}
+function feriados(ano) {
+  const p = pascoa(ano);
+  const DIA = 864e5;
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const lista = [
+    [`${ano}-01-01`, "Ano-Novo"],
+    [iso(p - 48 * DIA), "Carnaval"],
+    [iso(p - 47 * DIA), "Carnaval"],
+    [iso(p - 2 * DIA), "Sexta-feira Santa"],
+    [`${ano}-04-21`, "Tiradentes"],
+    [`${ano}-05-01`, "Dia do Trabalho"],
+    [iso(p + 60 * DIA), "Corpus Christi"],
+    [`${ano}-09-07`, "Independ\xEAncia"],
+    [`${ano}-10-12`, "Nossa Senhora Aparecida"],
+    [`${ano}-11-02`, "Finados"],
+    [`${ano}-11-15`, "Proclama\xE7\xE3o da Rep\xFAblica"],
+    [`${ano}-12-25`, "Natal"]
+  ];
+  if (ano >= 2024) lista.push([`${ano}-11-20`, "Consci\xEAncia Negra"]);
+  return new Map(lista);
+}
+
+// src/core/stats.ts
+var NAO_E_LINGUAGEM = /* @__PURE__ */ new Set(["Markdown", "JSON", "YAML", "XML"]);
+var PREFIXO_CONVENCIONAL = /^\s*(feat|fix|chore|docs|refactor|test|tests|style|perf|build|ci|revert|hotfix)(\([^)]*\))?!?:\s*/i;
+var IGNORADAS = new Set("the and for with from into this that merge branch pull request para com uma uns umas nos nas das dos que n\xE3o por mais sem como seu sua ser foi s\xE3o tem mas tamb\xE9m isso esse essa este esta aqui ainda quando onde pra pro num numa ele ela eles elas voc\xEA nosso nossa est\xE1 est\xE3o".split(" "));
+var FRASES_DE_DESESPERO = [
+  /agora vai/i,
+  /de novo/i,
+  /pelo amor/i,
+  /socorro/i,
+  /por favor/i,
+  /\bpls\b|\bplease\b/i,
+  /[uú]ltima vez/i,
+  /finalmente/i,
+  /\bwtf\b|\baff+\b/i,
+  /desisto/i,
+  /n[aã]o funciona/i,
+  /quebrou|quebrei/i,
+  /tentando|trying/i,
+  /mais uma/i,
+  /misericórdia|misericordia/i,
+  /meu deus|ai meu/i,
+  /try again|one more|once more/i,
+  /deveria funcionar|should work/i
+];
+function tipoDoCommit(msg) {
+  const m = msg.toLowerCase();
+  if (/^\s*(fix|hotfix|revert)\b|\b(fix|fixes|fixed|bug|bugfix|corrig\w*|corre[cç][aã]o|conserta\w*|erro)\b/.test(m)) return "corrigiu";
+  if (/^\s*feat\b|\b(add|adiciona\w*|cria\w*|nov[oa]s?|implementa\w*|feature|inicial|initial)\b/.test(m)) return "criou";
+  if (/^\s*(refactor|style|perf|chore)\b|\b(ajust\w*|refator\w*|melhor\w*|limp\w*|remove\w*|atualiza\w*|update\w*|renome\w*|organiza\w*)\b/.test(m)) return "ajustou";
+  return "outros";
+}
+function normalizarMensagem(msg) {
+  return msg.toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
+}
+function pontuarDesespero(msg, hora, repeticoes) {
+  let pontos = 0;
+  for (const re of FRASES_DE_DESESPERO) if (re.test(msg)) pontos += 4;
+  if (/!{2,}/.test(msg)) pontos += 3;
+  if (/\?{2,}/.test(msg)) pontos += 2;
+  const letras = msg.replace(/[^A-Za-zÀ-ÿ]/g, "");
+  if (letras.length >= 6 && letras.replace(/[^A-ZÀ-Ý]/g, "").length / letras.length > 0.7) pontos += 3;
+  if (/(\b[\wÀ-ÿ]+\b)(\s+\1\b)+/i.test(msg)) pontos += 3;
+  if (msg.trim().length <= 2) pontos += 2;
+  pontos += Math.min(repeticoes, 3) * 2;
+  if (hora < 5) pontos += 1;
+  return pontos;
+}
+function topN(mapa, n) {
+  return [...mapa.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, n);
+}
+function maiorIndice(lista) {
+  let melhor = 0;
+  lista.forEach((v, i) => {
+    if (v > lista[melhor]) melhor = i;
+  });
+  return melhor;
+}
+function arquetipo(s) {
+  const candidatos = [
+    {
+      id: "coruja",
+      ok: s.madrugadaPct >= 0.18,
+      peso: s.madrugadaPct,
+      titulo: "A Coruja",
+      texto: `${Math.round(s.madrugadaPct * 100)}% dos seus commits sa\xEDram depois da meia-noite. O bug sabe, o travesseiro tamb\xE9m.`
+    },
+    {
+      id: "madrugador",
+      ok: s.manhaCedoPct >= 0.2,
+      peso: s.manhaCedoPct,
+      titulo: "O Madrugador",
+      texto: `${Math.round(s.manhaCedoPct * 100)}% dos commits antes das 8h. O caf\xE9 ainda estava quente.`
+    },
+    {
+      id: "plantonista",
+      ok: s.fimDeSemanaPct >= 0.22,
+      peso: s.fimDeSemanaPct,
+      titulo: "O Plantonista",
+      texto: `${Math.round(s.fimDeSemanaPct * 100)}% dos commits no fim de semana. A produ\xE7\xE3o agradece, o descanso nem tanto.`
+    },
+    {
+      id: "maratonista",
+      ok: s.sequencia.dias >= 30,
+      peso: s.sequencia.dias / 60,
+      titulo: "O Maratonista",
+      texto: `${s.sequencia.dias} dias seguidos com commit. A const\xE2ncia \xE9 o seu superpoder.`
+    },
+    {
+      id: "faxineiro",
+      ok: s.linhasDel > s.linhasAdd * 1.1 && s.linhasDel > 500,
+      peso: 0.5,
+      titulo: "O Faxineiro",
+      texto: "Voc\xEA apagou mais linhas do que escreveu. C\xF3digo bom \xE9 c\xF3digo que deixa de existir."
+    },
+    {
+      id: "rajada",
+      ok: s.dias >= 30 && s.top10Pct >= 0.4,
+      peso: s.top10Pct,
+      titulo: "O Rajada",
+      texto: `Dez dias concentram ${Math.round(s.top10Pct * 100)}% do seu ano. Quando voc\xEA come\xE7a, n\xE3o para.`
+    },
+    {
+      id: "expediente",
+      ok: s.expedientePct >= 0.6,
+      peso: s.expedientePct,
+      titulo: "O Expediente",
+      texto: `${Math.round(s.expedientePct * 100)}% dos commits em hor\xE1rio comercial. Raro, saud\xE1vel e organizado.`
+    }
+  ].filter((c) => c.ok);
+  candidatos.sort((a, b) => b.peso - a.peso);
+  if (candidatos[0]) return { id: candidatos[0].id, titulo: candidatos[0].titulo, texto: candidatos[0].texto };
+  return { id: "constante", titulo: "O Constante", texto: `Ritmo est\xE1vel, ${s.mediaPorDiaAtivo.toFixed(1).replace(".", ",")} commits por dia ativo. Sem drama.` };
+}
+function calcular(commits, { ano, nome = "", usuario = "", fonte = "log", estrelas = null }) {
+  const horas = Array(24).fill(0);
+  const semana = Array(7).fill(0);
+  const meses = Array(12).fill(0);
+  const porDia = {};
+  const linhasPorDia = {};
+  const horariosPorDia = {};
+  const porRepo = /* @__PURE__ */ new Map();
+  const idiomas = /* @__PURE__ */ new Map();
+  const palavras = /* @__PURE__ */ new Map();
+  const contagens = { fix: 0, ajuste: 0, corrige: 0, wip: 0, teste: 0 };
+  let linhasAdd = 0;
+  let linhasDel = 0;
+  let semMensagemReal = 0;
+  const repeticoesNoDia = /* @__PURE__ */ new Map();
+  const candidatas = [];
+  const listaFeriados = feriados(ano);
+  const noFeriado = /* @__PURE__ */ new Map();
+  let sextou = 0;
+  let sextaMaisTarde = null;
+  let almoco = 0;
+  const tipos = { criou: 0, corrigiu: 0, ajustou: 0, outros: 0 };
+  let maiorCommit = null;
+  for (const c of commits) {
+    horas[c.hora]++;
+    const dow = diaDaSemana(c.data);
+    semana[dow]++;
+    meses[Number(c.data.slice(5, 7)) - 1]++;
+    porDia[c.data] = (porDia[c.data] || 0) + 1;
+    linhasPorDia[c.data] = (linhasPorDia[c.data] || 0) + c.add + c.del;
+    (horariosPorDia[c.data] ||= []).push(c.relogio.slice(11, 16));
+    porRepo.set(c.repo, (porRepo.get(c.repo) || 0) + 1);
+    linhasAdd += c.add;
+    linhasDel += c.del;
+    for (const [lang, n] of Object.entries(c.idiomas)) {
+      if (!NAO_E_LINGUAGEM.has(lang)) idiomas.set(lang, (idiomas.get(lang) || 0) + n);
+    }
+    const msg = c.msg || "";
+    if (dow === 5 && c.hora >= 16) {
+      sextou++;
+      if (!sextaMaisTarde || c.relogio.slice(11) > sextaMaisTarde.relogio.slice(11)) sextaMaisTarde = { data: c.data, hora: c.relogio.slice(11, 16), relogio: c.relogio };
+    }
+    if (c.hora === 12) almoco++;
+    const feriado = listaFeriados.get(c.data);
+    if (feriado) noFeriado.set(feriado, (noFeriado.get(feriado) || 0) + 1);
+    tipos[tipoDoCommit(msg)]++;
+    if (!maiorCommit || c.add + c.del > maiorCommit.linhas) maiorCommit = { linhas: c.add + c.del, data: c.data };
+    if (/\b(fix|fixes|fixed|hotfix|bugfix)\b/i.test(msg)) contagens.fix++;
+    if (/\bajust\w*/i.test(msg)) contagens.ajuste++;
+    if (/\bcorrig\w*|\bcorre[cç][aã]o\b/i.test(msg)) contagens.corrige++;
+    if (/\bwip\b/i.test(msg)) contagens.wip++;
+    if (/\b(test|teste|testes|testing|testando)\b/i.test(msg)) contagens.teste++;
+    if (msg.trim().length <= 3 || /^(wip|teste|test|ajuste|ajustes|fix|ok|update|atualiza[cç][aã]o)$/i.test(msg.trim())) semMensagemReal++;
+    const limpa = msg.replace(PREFIXO_CONVENCIONAL, "");
+    for (const p of limpa.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || []) {
+      if (!IGNORADAS.has(p)) palavras.set(p, (palavras.get(p) || 0) + 1);
+    }
+    const chave = `${c.data}|${normalizarMensagem(msg)}`;
+    const rep = repeticoesNoDia.get(chave) || 0;
+    repeticoesNoDia.set(chave, rep + 1);
+    candidatas.push({ msg, data: c.data, hora: c.relogio.slice(11, 16), pontos: pontuarDesespero(msg, c.hora, rep), horaNum: c.hora });
+  }
+  const total = commits.length;
+  const datas = Object.keys(porDia).sort();
+  const numeros = datas.map(numeroDoDia);
+  let sequencia = { dias: total ? 1 : 0, inicio: datas[0] || null, fim: datas[0] || null };
+  let pausa = { dias: 0, de: null, ate: null };
+  let inicioAtual = 0;
+  for (let i = 1; i < numeros.length; i++) {
+    const salto = numeros[i] - numeros[i - 1];
+    if (salto === 1) {
+      const tamanho = i - inicioAtual + 1;
+      if (tamanho > sequencia.dias) sequencia = { dias: tamanho, inicio: datas[inicioAtual], fim: datas[i] };
+    } else {
+      inicioAtual = i;
+      if (salto - 1 > pausa.dias) pausa = { dias: salto - 1, de: dataDoNumero(numeros[i - 1] + 1), ate: dataDoNumero(numeros[i] - 1) };
+    }
+  }
+  let diaInsano = null;
+  for (const d of datas) {
+    if (!diaInsano || porDia[d] > diaInsano.commits || porDia[d] === diaInsano.commits && linhasPorDia[d] > diaInsano.linhas) {
+      const h = horariosPorDia[d].slice().sort();
+      diaInsano = { data: d, commits: porDia[d], primeiro: h[0], ultimo: h[h.length - 1], linhas: linhasPorDia[d] };
+    }
+  }
+  const ordenadasPorDia = Object.values(porDia).sort((a, b) => b - a);
+  const top10 = ordenadasPorDia.slice(0, 10).reduce((a, b) => a + b, 0);
+  const madrugada = horas.slice(0, 6).reduce((a, b) => a + b, 0);
+  const manhaCedo = horas.slice(5, 8).reduce((a, b) => a + b, 0);
+  const fimDeSemana = semana[0] + semana[6];
+  let expediente = 0;
+  for (const c of commits) {
+    const dow = diaDaSemana(c.data);
+    if (dow >= 1 && dow <= 5 && c.hora >= 9 && c.hora < 18) expediente++;
+  }
+  const somaLang = [...idiomas.values()].reduce((a, b) => a + b, 0) || 1;
+  const topLang = topN(idiomas, 6).map(([n, linhas]) => ({ nome: n, linhas, pct: linhas / somaLang }));
+  let desesperadas = candidatas.filter((c) => c.pontos >= 3).sort((a, b) => b.pontos - a.pontos || (a.data < b.data ? 1 : -1)).slice(0, 5);
+  let tipoMensagem = "desespero";
+  if (!desesperadas.length) {
+    tipoMensagem = "curta";
+    desesperadas = candidatas.filter((c) => c.msg.trim().length > 0).sort((a, b) => a.msg.trim().length - b.msg.trim().length || b.horaNum - a.horaNum).slice(0, 5);
+  }
+  const linhasConhecidas = linhasAdd + linhasDel > 0;
+  const s = {
+    ano,
+    nome,
+    usuario,
+    fonte,
+    linhasConhecidas,
+    estrelas,
+    total,
+    dias: datas.length,
+    nRepos: porRepo.size,
+    repos: topN(porRepo, 8).map(([n, c]) => ({ nome: n, commits: c })),
+    primeiro: datas[0] || null,
+    ultimo: datas[datas.length - 1] || null,
+    horas,
+    semana,
+    meses,
+    porDia,
+    madrugada,
+    madrugadaPct: total ? madrugada / total : 0,
+    manhaCedoPct: total ? manhaCedo / total : 0,
+    fimDeSemana,
+    fimDeSemanaPct: total ? fimDeSemana / total : 0,
+    expedientePct: total ? expediente / total : 0,
+    horaCampea: maiorIndice(horas),
+    semanaCampea: maiorIndice(semana),
+    mesCampeao: maiorIndice(meses),
+    linhasAdd,
+    linhasDel,
+    sequencia,
+    pausa,
+    diaInsano,
+    idiomas: topLang,
+    palavras: topN(palavras, 8).map(([palavra, n]) => ({ palavra, n })),
+    contagens,
+    semMensagemReal,
+    desesperadas: desesperadas.map(({ msg, data, hora, pontos }) => ({ msg, data, hora, pontos })),
+    tipoMensagem,
+    sextou,
+    sextaMaisTarde: sextaMaisTarde ? { data: sextaMaisTarde.data, hora: sextaMaisTarde.hora } : null,
+    feriados: topN(noFeriado, 5).map(([nome2, n]) => ({ nome: nome2, n })),
+    feriadoTotal: [...noFeriado.values()].reduce((a, b) => a + b, 0),
+    almoco,
+    tipos,
+    maiorCommit: linhasConhecidas ? maiorCommit : null,
+    mediaPorDiaAtivo: datas.length ? total / datas.length : 0,
+    top10Pct: total ? top10 / total : 0,
+    diasNoAno: diasNoAno(ano)
+  };
+  return { ...s, persona: arquetipo(s) };
+}
+
+// src/dados/github.ts
+var API = "https://api.github.com";
+var ErroGithub = class extends Error {
+  constructor(message, tipo) {
+    super(message);
+    this.tipo = tipo;
+  }
+  tipo;
+};
+var esperar = (ms, sinal) => new Promise((ok, falha) => {
+  const t2 = setTimeout(ok, ms);
+  sinal?.addEventListener("abort", () => {
+    clearTimeout(t2);
+    falha(new DOMException("Cancelado", "AbortError"));
+  }, { once: true });
+});
+function usuarioValido(texto) {
+  const u = texto.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\/.*$/, "");
+  return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(u) ? u : null;
+}
+function itemParaCommit(item) {
+  if (item.parents.length > 1) return null;
+  const iso = item.commit.author.date;
+  const relogio = iso.slice(0, 19);
+  return {
+    hash: item.sha,
+    relogio,
+    data: relogio.slice(0, 10),
+    hora: Number(relogio.slice(11, 13)),
+    minuto: Number(relogio.slice(14, 16)),
+    msg: item.commit.message.split("\n")[0].trim(),
+    add: 0,
+    del: 0,
+    idiomas: {},
+    repo: item.repository.full_name
+  };
+}
+var ClienteGithub = class {
+  constructor(buscar = (...a) => fetch(...a), aoEsperar = () => {
+  }, dormir = esperar) {
+    this.buscar = buscar;
+    this.aoEsperar = aoEsperar;
+    this.dormir = dormir;
+  }
+  buscar;
+  aoEsperar;
+  dormir;
+  ultimaBusca = 0;
+  async pedir(caminho, sinal) {
+    for (let tentativa = 0; tentativa < 5; tentativa++) {
+      if (caminho.startsWith("/search/")) {
+        const espera = this.ultimaBusca + 1500 - Date.now();
+        if (espera > 0) await this.dormir(espera, sinal);
+        this.ultimaBusca = Date.now();
+      }
+      let r;
+      try {
+        r = await this.buscar(API + caminho, { headers: { Accept: "application/vnd.github+json" }, signal: sinal });
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        throw new ErroGithub("N\xE3o consegui falar com o GitHub. Confira a sua conex\xE3o.", "rede");
+      }
+      if (r.ok) return await r.json();
+      if (r.status === 404 || r.status === 422) throw new ErroGithub("nao-encontrado", "nao-encontrado");
+      const restante = r.headers.get("x-ratelimit-remaining");
+      const reset = Number(r.headers.get("x-ratelimit-reset"));
+      const corpo = r.status === 403 || r.status === 429 ? await r.text().catch(() => "") : "";
+      const secundario = /secondary rate limit/i.test(corpo);
+      if ((r.status === 403 || r.status === 429) && (restante === "0" || r.headers.get("retry-after") || secundario)) {
+        const retry = Number(r.headers.get("retry-after"));
+        const ate = retry ? Date.now() + retry * 1e3 : secundario ? Date.now() + 3e4 * (tentativa + 1) : reset * 1e3 + 1e3;
+        const ms = ate - Date.now();
+        if (ms > 5 * 60 * 1e3) {
+          throw new ErroGithub("O GitHub limitou as consultas da sua rede por um tempo. Tente de novo mais tarde ou use a importa\xE7\xE3o do log.", "limite");
+        }
+        this.aoEsperar(ate);
+        await this.dormir(Math.max(0, ms), sinal);
+        continue;
+      }
+      throw new ErroGithub(`O GitHub respondeu com erro ${r.status}.`, "outro");
+    }
+    throw new ErroGithub("O GitHub continuou recusando as consultas. Tente de novo em alguns minutos.", "limite");
+  }
+  async perfil(usuario, sinal) {
+    let u;
+    try {
+      u = await this.pedir(`/users/${encodeURIComponent(usuario)}`, sinal);
+    } catch (e) {
+      if (e instanceof ErroGithub && e.tipo === "nao-encontrado") throw new ErroGithub(`N\xE3o achei o perfil @${usuario} no GitHub.`, "nao-encontrado");
+      throw e;
+    }
+    let repos = [];
+    try {
+      repos = await this.pedir(`/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`, sinal);
+    } catch (e) {
+      if (e.name === "AbortError") throw e;
+    }
+    const estrelas = repos.length ? repos.filter((r) => !r.fork).reduce((a, r) => a + r.stargazers_count, 0) : null;
+    return { perfil: { usuario: u.login, nome: u.name || u.login, avatar: u.avatar_url, estrelas }, repos };
+  }
+  async commits(usuario, ano, aoProgresso = () => {
+  }, sinal) {
+    const porHash = /* @__PURE__ */ new Map();
+    let fim = `${ano}-12-31`;
+    let total = 0;
+    for (let rodada = 0; rodada < 30; rodada++) {
+      let maisAntiga = "";
+      let pagina = 1;
+      let cheia = false;
+      for (; pagina <= 10; pagina++) {
+        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}`);
+        let r;
+        try {
+          r = await this.pedir(`/search/commits?q=${q}&sort=author-date&order=desc&per_page=100&page=${pagina}`, sinal);
+        } catch (e) {
+          if (e instanceof ErroGithub && e.tipo === "nao-encontrado") throw new ErroGithub(`N\xE3o achei o perfil @${usuario} no GitHub.`, "nao-encontrado");
+          throw e;
+        }
+        if (rodada === 0 && pagina === 1) total = r.total_count;
+        for (const item of r.items) {
+          const c = itemParaCommit(item);
+          if (c && c.data.startsWith(`${ano}-`)) porHash.set(c.hash, c);
+          const d = item.commit.author.date.slice(0, 10);
+          if (!maisAntiga || d < maisAntiga) maisAntiga = d;
+        }
+        aoProgresso({ etapa: "Lendo os commits", recebidos: porHash.size, total: Math.max(total, porHash.size) });
+        if (r.items.length < 100) break;
+        if (pagina === 10) cheia = true;
+      }
+      if (!cheia || !maisAntiga || maisAntiga === fim || maisAntiga < `${ano}-01-01`) break;
+      fim = maisAntiga;
+    }
+    return [...porHash.values()].sort((a, b) => a.relogio < b.relogio ? -1 : a.relogio > b.relogio ? 1 : 0);
+  }
+  // Linguagem de cada commit pela linguagem principal do repositório.
+  async linguagens(commits, repos, sinal) {
+    const conhecidas = new Map(repos.map((r) => [r.full_name.toLowerCase(), r.language]));
+    const contagem = /* @__PURE__ */ new Map();
+    for (const c of commits) contagem.set(c.repo, (contagem.get(c.repo) || 0) + 1);
+    const faltam = [...contagem.entries()].filter(([nome]) => !conhecidas.has(nome.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    for (const [nome] of faltam) {
+      try {
+        const r = await this.pedir(`/repos/${nome}`, sinal);
+        conhecidas.set(nome.toLowerCase(), r.language);
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        conhecidas.set(nome.toLowerCase(), null);
+      }
+    }
+    for (const c of commits) {
+      const lang = conhecidas.get(c.repo.toLowerCase());
+      if (lang) c.idiomas = { [lang]: 1 };
+    }
+  }
+};
+
+// servidor/comum.ts
+var SITE = process.env.COMMITEI_SITE_URL || "https://joaocarpim.github.io/commitei/";
+function anoPadrao() {
+  const hoje = /* @__PURE__ */ new Date();
+  return hoje.getUTCMonth() === 0 ? hoje.getUTCFullYear() - 1 : hoje.getUTCFullYear();
+}
+function lerAno(url) {
+  const ano = Number(url.searchParams.get("ano"));
+  return Number.isInteger(ano) && ano >= 2008 && ano <= anoPadrao() + 1 ? ano : anoPadrao();
+}
+function lerUsuario(url, nome = "u") {
+  return usuarioValido(url.searchParams.get(nome) || "");
+}
+var REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+var REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+var temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
+async function redis(comandos) {
+  if (!temRedis) return null;
+  try {
+    const r = await fetch(`${REDIS_URL}/pipeline`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify(comandos.map((c) => c.map(String)))
+    });
+    if (!r.ok) return null;
+    const dados = await r.json();
+    return dados.map((d) => d.result);
+  } catch {
+    return null;
+  }
+}
+var memoria = /* @__PURE__ */ new Map();
+var SEIS_HORAS = 6 * 3600 * 1e3;
+function cliente() {
+  const token = process.env.GITHUB_TOKEN;
+  const buscar = (entrada, init = {}) => {
+    const headers = new Headers(init.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    headers.set("User-Agent", "commitei");
+    return fetch(entrada, { ...init, headers });
+  };
+  return new ClienteGithub(buscar);
+}
+async function fotoBase64(url) {
+  try {
+    const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}s=320`);
+    if (!r.ok) return null;
+    const tipo = (r.headers.get("content-type") || "image/png").split(";")[0];
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(tipo)) return null;
+    const bytes = Buffer.from(await r.arrayBuffer());
+    return `data:${tipo};base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+async function obterPerfil(usuario, ano) {
+  const chave = `perfil:${usuario.toLowerCase()}:${ano}`;
+  const local = memoria.get(chave);
+  if (local && Date.now() - local.quando < SEIS_HORAS) return local.valor;
+  const salvo = await redis([["GET", chave]]);
+  if (salvo?.[0]) {
+    const valor2 = JSON.parse(salvo[0]);
+    memoria.set(chave, { quando: Date.now(), valor: valor2 });
+    return valor2;
+  }
+  const c = cliente();
+  const { perfil, repos } = await c.perfil(usuario);
+  const [commits, foto] = await Promise.all([c.commits(perfil.usuario, ano), fotoBase64(perfil.avatar)]);
+  if (commits.length) await c.linguagens(commits, repos);
+  const stats = calcular(commits, { ano, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: "github", estrelas: perfil.estrelas });
+  const valor = { stats, perfil, foto };
+  memoria.set(chave, { quando: Date.now(), valor });
+  await redis([["SET", chave, JSON.stringify(valor), "EX", 21600]]);
+  return valor;
+}
+
+// servidor/selo.ts
+async function GET(req) {
+  const url = new URL(req.url);
+  const usuario = lerUsuario(url);
+  const cabecalhos = { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400" };
+  if (!usuario) return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', { status: 400, headers: cabecalhos });
+  try {
+    const { stats } = await obterPerfil(usuario, lerAno(url));
+    return new Response(selo(stats, url.searchParams.get("tema") === "claro" ? "claro" : "escuro"), { headers: cabecalhos });
+  } catch {
+    return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="495" height="60"><text x="16" y="36" font-family="Arial" font-size="16">commitei: perfil n\xE3o encontrado</text></svg>', { status: 404, headers: cabecalhos });
+  }
+}
+export {
+  GET
+};

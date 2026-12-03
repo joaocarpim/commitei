@@ -16,3 +16,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: api/ must match servidor/
+        run: git diff --exit-code -- api/

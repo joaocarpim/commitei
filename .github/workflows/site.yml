@@ -19,6 +19,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Endereço do servidor na Vercel (Settings > Secrets and variables > Actions > Variables).
+          VITE_API_URL: ${{ vars.COMMITEI_API_URL }}
       - name: Publish dist to the gh-pages branch
         run: |
           cd dist

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/perfil.js": { "maxDuration": 60 },
+    "api/selo.js": { "maxDuration": 60 },
+    "api/compartilhar.js": { "maxDuration": 60 },
+    "api/og.js": { "maxDuration": 60, "includeFiles": "api/fontes/**" }
+  },
+  "rewrites": [
+    { "source": "/u/:usuario", "destination": "/api/compartilhar?u=:usuario" },
+    { "source": "/vs/:a/:b", "destination": "/api/compartilhar?u=:a&vs=:b" },
+    { "source": "/time/:lista", "destination": "/api/compartilhar?time=:lista" },
+    { "source": "/selo/:usuario", "destination": "/api/selo?u=:usuario" }
+  ]
+}
