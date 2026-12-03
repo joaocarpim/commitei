@@ -2,7 +2,15 @@
 // Cada compasso é um mês. As notas da melodia são os commits daquele mês, e a altura de
 // cada nota vem do horário em que você costuma commitar. Mês sem commit fica só com o acorde.
 
-const TRILHAS = {
+import type { Stats } from './tipos';
+
+interface Trilha { nome: string; tom: string; raiz: number; escala: number[]; acordes: number[][]; bpm: [number, number]; timbre: OscillatorType }
+
+export interface EventoMusical { tipo: 'acorde' | 'baixo' | 'bumbo' | 'caixa' | 'chimbal' | 'melodia'; t: number; dur: number; nota: number; vel: number }
+
+export interface Composicao { perfil: string; nome: string; tom: string; bpm: number; timbre: OscillatorType; batidas: number; segundos: number; eventos: EventoMusical[] }
+
+const TRILHAS: Record<string, Trilha> = {
   coruja: { nome: 'lo-fi de madrugada', tom: 'lá menor', raiz: 57, escala: [0, 3, 5, 7, 10], acordes: [[0, 3, 7], [-4, 0, 3], [-9, -5, 0], [-2, 2, 5]], bpm: [78, 92], timbre: 'triangle' },
   madrugador: { nome: 'manhã de café passado', tom: 'dó maior', raiz: 60, escala: [0, 2, 4, 7, 9], acordes: [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], bpm: [100, 112], timbre: 'square' },
   plantonista: { nome: 'plantão de domingo', tom: 'ré dórico', raiz: 62, escala: [0, 2, 3, 7, 9], acordes: [[0, 3, 7], [-2, 2, 5], [-7, -3, 0], [-5, -2, 2]], bpm: [88, 98], timbre: 'triangle' },
@@ -13,7 +21,7 @@ const TRILHAS = {
   constante: { nome: 'ritmo de cruzeiro', tom: 'sol maior', raiz: 55, escala: [0, 2, 4, 7, 9], acordes: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]], bpm: [90, 100], timbre: 'triangle' },
 };
 
-function geradorTrilha(semente) {
+function geradorTrilha(semente: number): () => number {
   let a = semente >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -24,7 +32,7 @@ function geradorTrilha(semente) {
   };
 }
 
-function sortearHora(horas, r) {
+function sortearHora(horas: number[], r: () => number): number {
   const total = horas.reduce((a, b) => a + b, 0);
   if (!total) return 12;
   let x = r() * total;
@@ -35,7 +43,7 @@ function sortearHora(horas, r) {
   return 23;
 }
 
-export function comporTrilha(s) {
+export function comporTrilha(s: Pick<Stats, 'persona' | 'mediaPorDiaAtivo' | 'total' | 'dias' | 'horaCampea' | 'meses' | 'horas'>): Composicao {
   const perfil = (s.persona && s.persona.id) || 'constante';
   const trilha = TRILHAS[perfil] || TRILHAS.constante;
   const ritmo = Math.min(1, (s.mediaPorDiaAtivo || 0) / 6);
@@ -44,8 +52,8 @@ export function comporTrilha(s) {
   const meses = s.meses || Array(12).fill(0);
   const maxMes = Math.max(1, ...meses);
   const horas = s.horas || Array(24).fill(0);
-  const eventos = [];
-  const add = (tipo, t, dur, nota, vel) => eventos.push({ tipo, t: Math.round(t * 1000) / 1000, dur, nota, vel: Math.round(vel * 100) / 100 });
+  const eventos: EventoMusical[] = [];
+  const add = (tipo: EventoMusical['tipo'], t: number, dur: number, nota: number, vel: number): number => eventos.push({ tipo, t: Math.round(t * 1000) / 1000, dur, nota, vel: Math.round(vel * 100) / 100 });
 
   for (let m = 0; m < 12; m++) {
     const base = m * 4;
@@ -68,7 +76,7 @@ export function comporTrilha(s) {
 
     // Melodia: 1 a 8 notas, proporcional aos commits do mês.
     const quantas = Math.max(1, Math.round(intensidade * 8));
-    const posicoes = [];
+    const posicoes: number[] = [];
     const livres = [0, 1, 2, 3, 4, 5, 6, 7];
     for (let i = 0; i < quantas && livres.length; i++) posicoes.push(livres.splice(Math.floor(r() * livres.length), 1)[0]);
     posicoes.sort((a, b) => a - b);

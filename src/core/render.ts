@@ -1,4 +1,5 @@
-import { MESES, SEMANA, formatarData, diaDaSemana } from './datas.js';
+import { MESES, SEMANA, formatarData } from './datas';
+import type { Cartao, OpcoesCartao, Resumo, Stats } from './tipos';
 
 // Cartões 4:5 (1080x1350). Tudo é SVG com texto escapado: cabe em página, PNG e teste.
 
@@ -13,33 +14,35 @@ const COR = {
   rosa: '#FF3E8E', violeta: '#6D3BF2', tangerina: '#FF6A2B', tinta: '#15152B', branco: '#FFFFFF',
 };
 
-function esc(s) {
+function esc(s: unknown): string {
   return String(s)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u2028\u2029]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function fmt(n) {
+function fmt(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-function pad(n) {
+function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function t(x, y, s, { size = 48, peso = 500, cor = COR.branco, anc = 'start', ls = 0, op = 1 } = {}) {
+interface OpcoesTexto { size?: number; peso?: number; cor?: string; anc?: 'start' | 'middle' | 'end'; ls?: number; op?: number }
+
+function t(x: number, y: number, s: unknown, { size = 48, peso = 500, cor = COR.branco, anc = 'start', ls = 0, op = 1 }: OpcoesTexto = {}): string {
   return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${peso}" fill="${cor}" text-anchor="${anc}" letter-spacing="${ls}"${op < 1 ? ` opacity="${op}"` : ''}>${esc(s)}</text>`;
 }
 
 // Tamanho em que o texto cabe na largura (estimativa: a fonte é larga nos pesos altos).
-function ajustar(texto, largura, maximo, fator = 0.58) {
+function ajustar(texto: unknown, largura: number, maximo: number, fator = 0.58): number {
   return Math.min(maximo, largura / (Math.max(1, String(texto).length) * fator));
 }
 
-function quebrar(texto, tamanho, largura = LARG, fator = 0.52) {
+function quebrar(texto: unknown, tamanho: number, largura = LARG, fator = 0.52): string[] {
   const max = Math.max(8, Math.floor(largura / (tamanho * fator)));
-  const linhas = [];
+  const linhas: string[] = [];
   let atual = '';
   for (let palavra of String(texto).split(/\s+/).filter(Boolean)) {
     while (palavra.length > max) {
@@ -55,21 +58,21 @@ function quebrar(texto, tamanho, largura = LARG, fator = 0.52) {
   return linhas;
 }
 
-function bloco(linhas, x, y, passo, opcoes) {
+function bloco(linhas: string[], x: number, y: number, passo: number, opcoes: OpcoesTexto): string {
   return linhas.map((l, i) => t(x, y + i * passo, l, opcoes)).join('');
 }
 
-function moldura(id, titulo, bg, fg, corpo) {
+function moldura(id: string, titulo: string, bg: string, fg: string, corpo: string): Cartao {
   const rodape =
     t(M, 1272, 'commitei', { size: 42, peso: 800, cor: fg }) +
-    t(L - M, 1272, 'npx commitei', { size: 36, peso: 500, cor: fg, anc: 'end', op: 0.75 });
+    t(L - M, 1272, 'joaocarpim.github.io/commitei', { size: 30, peso: 500, cor: fg, anc: 'end', op: 0.75 });
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${A}" width="${L}" height="${A}" font-family="${FONTE}">` +
     `<defs></defs><rect width="${L}" height="${A}" fill="${bg}"/>${corpo}${rodape}</svg>`;
   return { id, titulo, svg };
 }
 
-function capa(s, o) {
+function capa(s: Stats, o: OpcoesCartao): Cartao {
   const max = Math.max(...s.meses, 1);
   const larguraBarra = 56;
   const folga = (LARG - 12 * larguraBarra) / 11;
@@ -87,12 +90,12 @@ function capa(s, o) {
     t(M, 160, 'Seu ano em commits', { size: 56 }) +
     t(M - 10, yAno, ano, { size: tamanho, peso: 800, cor: COR.ouro, ls: -tamanho * 0.02 }) +
     (o.nome ? t(M, yAno + 100, `de ${o.nome}`, { size: 72, peso: 800 }) : '') +
-    bloco(quebrar('Feito na sua máquina. Nenhum commit saiu daqui.', 40, LARG), M, yAno + (o.nome ? 176 : 110), 54, { size: 40, op: 0.85 }) +
+    bloco(quebrar(s.fonte === 'log' ? 'Feito na sua máquina. Nenhum commit saiu daqui.' : s.usuario ? `@${s.usuario}, em commits públicos.` : 'Um ano inteiro de commits.', 40, LARG), M, yAno + (o.nome ? 176 : 110), 54, { size: 40, op: 0.85 }) +
     barras;
   return moldura('capa', 'Capa', COR.cobalto, COR.branco, corpo);
 }
 
-function total(s, o) {
+function total(s: Stats, o: OpcoesCartao): Cartao {
   const n = fmt(s.total);
   const tamanho = ajustar(n, LARG, 400, 0.68);
   const pct = Math.round((s.dias / s.diasNoAno) * 100);
@@ -109,7 +112,7 @@ function total(s, o) {
   return moldura('total', 'Total', COR.ouro, COR.tinta, corpo);
 }
 
-function horario(s) {
+function horario(s: Stats): Cartao {
   const h = s.horaCampea;
   const max = Math.max(...s.horas, 1);
   const slot = LARG / 24;
@@ -131,7 +134,7 @@ function horario(s) {
   return moldura('horario', 'Horário', COR.pinho, COR.branco, corpo);
 }
 
-function calendario(s) {
+function calendario(s: Stats): Cartao {
   const ano = s.ano;
   const maximo = Math.max(...Object.values(s.porDia), 1);
   const niveis = ['#D9DEEA', '#A9B4FF', '#7384FB', '#3F52F4', '#1D2BC4'];
@@ -167,11 +170,11 @@ function calendario(s) {
   return moldura('calendario', 'Calendário', COR.gelo, COR.tinta, corpo);
 }
 
-function sequencia(s) {
+function sequencia(s: Stats): Cartao {
   const n = String(s.sequencia.dias);
   const tamanho = ajustar(n, LARG, 600, 0.68);
-  const ini = formatarData(s.sequencia.inicio).texto;
-  const fim = formatarData(s.sequencia.fim).texto;
+  const ini = formatarData(s.sequencia.inicio ?? `${s.ano}-01-01`).texto;
+  const fim = formatarData(s.sequencia.fim ?? `${s.ano}-01-01`).texto;
   const corpo =
     t(M, 160, 'Sua maior sequência', { size: 56, cor: COR.tinta }) +
     t(M - 12, 160 + tamanho * 0.86 + 50, n, { size: tamanho, peso: 800, cor: COR.tinta, ls: -tamanho * 0.03 }) +
@@ -183,8 +186,8 @@ function sequencia(s) {
   return moldura('sequencia', 'Sequência', COR.rosa, COR.tinta, corpo);
 }
 
-function diaInsano(s) {
-  const d = s.diaInsano;
+function diaInsano(s: Stats): Cartao {
+  const d = s.diaInsano ?? { data: `${s.ano}-01-01`, commits: 0, primeiro: '', ultimo: '', linhas: 0 };
   const f = formatarData(d.data);
   const n = fmt(d.commits);
   const tamanho = ajustar(n, LARG, 470, 0.68);
@@ -202,9 +205,9 @@ function diaInsano(s) {
   return moldura('dia-insano', 'Dia mais insano', COR.violeta, COR.branco, corpo);
 }
 
-function palavras(s) {
+function palavras(s: Stats): Cartao {
   const c = s.contagens;
-  const itens = [['fix', c.fix], ['ajuste', c.ajuste]];
+  const itens: [string, number][] = [['fix', c.fix], ['ajuste', c.ajuste]];
   if (c.wip > 0) itens.push(['wip', c.wip]);
   else if (c.corrige > 0) itens.push(['corrige', c.corrige]);
   const resumo = itens.map(([nome, n], i) =>
@@ -226,7 +229,7 @@ function palavras(s) {
   return moldura('palavras', 'Palavras', COR.tangerina, COR.tinta, corpo);
 }
 
-function linguagens(s) {
+function linguagens(s: Stats): Cartao {
   const lista = s.idiomas.slice(0, 6);
   let linhas = '';
   lista.forEach((l, i) => {
@@ -239,14 +242,15 @@ function linguagens(s) {
   if (!lista.length) linhas = t(M, 420, 'Sem código reconhecido neste ano.', { size: 52 });
   const corpo =
     t(M, 160, 'Onde você mais mexeu', { size: 56 }) +
-    t(M, 220, 'em linhas alteradas, sem contar arquivos gerados', { size: 34, op: 0.7 }) +
+    t(M, 220, s.linhasConhecidas ? 'em linhas alteradas, sem contar arquivos gerados' : 'em commits, pela linguagem de cada repositório', { size: 34, op: 0.7 }) +
     linhas +
-    t(M, 1120, `+${fmt(s.linhasAdd)} linhas escritas`, { size: 44 }) +
-    t(M, 1178, `−${fmt(s.linhasDel)} apagadas`, { size: 44, op: 0.75 });
+    (s.linhasConhecidas
+      ? t(M, 1120, `+${fmt(s.linhasAdd)} linhas escritas`, { size: 44 }) + t(M, 1178, `−${fmt(s.linhasDel)} apagadas`, { size: 44, op: 0.75 })
+      : t(M, 1150, `${fmt(s.nRepos)} ${s.nRepos === 1 ? 'repositório' : 'repositórios'} com commit seu`, { size: 44 }));
   return moldura('linguagens', 'Linguagens', COR.tinta, COR.branco, corpo);
 }
 
-function desesperada(s, o) {
+function desesperada(s: Stats, o: OpcoesCartao): Cartao {
   const indice = Math.min(Math.max(0, o.mensagem || 0), s.desesperadas.length - 1);
   const m = s.desesperadas[indice];
   let msg = m.msg.trim();
@@ -264,7 +268,7 @@ function desesperada(s, o) {
   return moldura('mensagem', 'Mensagem', COR.gelo, COR.tinta, corpo);
 }
 
-function persona(s) {
+function persona(s: Stats): Cartao {
   const p = s.persona;
   const tamanho = ajustar(p.titulo, LARG, 220, 0.6);
   const linhas = quebrar(p.texto, 48, LARG);
@@ -290,7 +294,7 @@ function persona(s) {
   return moldura('persona', 'Perfil', COR.cobalto, COR.branco, corpo);
 }
 
-function sextou(s) {
+function sextou(s: Stats): Cartao {
   const n = fmt(s.sextou);
   const tamanho = ajustar(n, 520, 360, 0.68);
   const ult = s.sextaMaisTarde;
@@ -318,7 +322,7 @@ function sextou(s) {
   return moldura('sextou', 'Deploy na sexta', COR.ouro, COR.tinta, corpo);
 }
 
-function feriado(s) {
+function feriado(s: Stats): Cartao {
   const n = fmt(s.feriadoTotal);
   const tamanho = ajustar(n, 520, 380, 0.68);
   let lista = '';
@@ -337,9 +341,9 @@ function feriado(s) {
   return moldura('feriado', 'Feriados', COR.pinho, COR.branco, corpo);
 }
 
-function tipos(s) {
+function tipos(s: Stats): Cartao {
   const tp = s.tipos;
-  const partes = [
+  const partes: [string, number, string, string][] = [
     ['criou', tp.criou, COR.cobalto, 'criando'],
     ['corrigiu', tp.corrigiu, COR.rosa, 'corrigindo'],
     ['ajustou', tp.ajustou, COR.ouro, 'ajustando'],
@@ -375,62 +379,52 @@ function tipos(s) {
   return moldura('tipos', 'Criou ou consertou', COR.gelo, COR.tinta, corpo);
 }
 
-// Resumo só com números e nome, para comparar com alguém sem expor mensagens nem projetos.
-export function resumoPublico(s, nome = s.nome) {
+export function resumoDe(s: Stats, nome = s.nome): Resumo {
   return {
-    commitei: 1, ano: s.ano, nome: String(nome || '').slice(0, 40),
-    total: s.total, dias: s.dias, sequencia: s.sequencia.dias, madrugadaPct: Math.round(s.madrugadaPct * 1000) / 1000,
-    sextou: s.sextou || 0, horaCampea: s.horaCampea, linguagem: (s.idiomas[0] && s.idiomas[0].nome) || '',
-    persona: s.persona.titulo,
+    nome: String(nome || s.usuario || '').slice(0, 40), usuario: s.usuario,
+    total: s.total, dias: s.dias, sequencia: s.sequencia.dias,
+    madrugadaPct: Math.round(s.madrugadaPct * 1000) / 1000, sextou: s.sextou, estrelas: s.estrelas,
   };
 }
 
-export function validarResumo(r) {
-  if (!r || typeof r !== 'object' || r.commitei !== 1) throw new Error('Esse arquivo não é uma figurinha do commitei.');
-  const num = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? v : 0);
-  return {
-    commitei: 1, ano: num(r.ano, 2100), nome: String(r.nome || 'Amigo').slice(0, 40) || 'Amigo',
-    total: Math.round(num(r.total, 1e7)), dias: Math.round(num(r.dias, 366)), sequencia: Math.round(num(r.sequencia, 366)),
-    madrugadaPct: num(r.madrugadaPct, 1), sextou: Math.round(num(r.sextou, 1e7)), horaCampea: Math.round(num(r.horaCampea, 23)),
-    linguagem: String(r.linguagem || '').slice(0, 24), persona: String(r.persona || '').slice(0, 30),
-  };
-}
-
-function versus(eu, amigo) {
-  const categorias = [
-    ['Commits', eu.total, amigo.total, fmt],
-    ['Dias ativos', eu.dias, amigo.dias, fmt],
-    ['Maior sequência', eu.sequencia, amigo.sequencia, (v) => `${v} d`],
-    ['Madrugada', eu.madrugadaPct, amigo.madrugadaPct, (v) => `${Math.round(v * 100)}%`],
-    ['Deploy na sexta', eu.sextou, amigo.sextou, fmt],
+function versus(eu: Resumo, rival: Resumo): Cartao {
+  const categorias: [string, number, number, (v: number) => string][] = [
+    ['Commits', eu.total, rival.total, fmt],
+    ['Dias ativos', eu.dias, rival.dias, fmt],
+    ['Maior sequência', eu.sequencia, rival.sequencia, (v) => `${v} d`],
+    ['Madrugada', eu.madrugadaPct, rival.madrugadaPct, (v) => `${Math.round(v * 100)}%`],
+    ['Deploy na sexta', eu.sextou, rival.sextou, fmt],
   ];
+  if (eu.estrelas !== null && rival.estrelas !== null) categorias.push(['Estrelas', eu.estrelas, rival.estrelas, fmt]);
   let placarEu = 0;
-  let placarAmigo = 0;
+  let placarRival = 0;
   let linhas = '';
   const meio = L / 2;
+  const passo = categorias.length > 5 ? 104 : 118;
   categorias.forEach(([rotulo, a, b, f], i) => {
-    const y = 560 + i * 118;
-    if (a > b) placarEu++; else if (b > a) placarAmigo++;
-    linhas += t(meio, y - 46, rotulo, { size: 32, anc: 'middle', op: 0.75 });
-    linhas += t(M, y + 6, f(a), { size: 60, peso: 800, cor: a >= b ? COR.ouro : COR.branco });
-    linhas += t(L - M, y + 6, f(b), { size: 60, peso: 800, cor: b >= a ? COR.ouro : COR.branco, anc: 'end' });
-    linhas += `<rect x="${M}" y="${y + 26}" width="${LARG}" height="3" fill="#FFFFFF" opacity="0.18"/>`;
+    const y = 540 + i * passo;
+    if (a > b) placarEu++;
+    else if (b > a) placarRival++;
+    linhas += t(meio, y - 44, rotulo, { size: 32, anc: 'middle', op: 0.75 });
+    linhas += t(M, y + 6, f(a), { size: 58, peso: 800, cor: a >= b ? COR.ouro : COR.branco });
+    linhas += t(L - M, y + 6, f(b), { size: 58, peso: 800, cor: b >= a ? COR.ouro : COR.branco, anc: 'end' });
+    linhas += `<rect x="${M}" y="${y + 24}" width="${LARG}" height="3" fill="#FFFFFF" opacity="0.18"/>`;
   });
-  const nomeEu = eu.nome || 'Você';
-  const nomeAmigo = amigo.nome || 'Amigo';
-  const ganhou = placarEu > placarAmigo ? nomeEu : placarAmigo > placarEu ? nomeAmigo : null;
+  const nomeEu = eu.usuario ? `@${eu.usuario}` : eu.nome || 'Você';
+  const nomeRival = rival.usuario ? `@${rival.usuario}` : rival.nome || 'Rival';
+  const ganhou = placarEu > placarRival ? nomeEu : placarRival > placarEu ? nomeRival : null;
   const corpo =
     t(M, 150, 'Versus', { size: 56 }) +
-    t(M, 270, nomeEu, { size: ajustar(nomeEu, LARG / 2 - 30, 84, 0.58), peso: 800 }) +
-    t(L - M, 270, nomeAmigo, { size: ajustar(nomeAmigo, LARG / 2 - 30, 84, 0.58), peso: 800, anc: 'end' }) +
-    t(meio, 410, `${placarEu} × ${placarAmigo}`, { size: 150, peso: 800, cor: COR.ouro, anc: 'middle' }) +
+    t(M, 262, nomeEu, { size: ajustar(nomeEu, LARG / 2 - 30, 76, 0.58), peso: 800 }) +
+    t(L - M, 262, nomeRival, { size: ajustar(nomeRival, LARG / 2 - 30, 76, 0.58), peso: 800, anc: 'end' }) +
+    t(meio, 410, `${placarEu} × ${placarRival}`, { size: 150, peso: 800, cor: COR.ouro, anc: 'middle' }) +
     linhas +
-    bloco(quebrar(ganhou ? `${ganhou} levou o ano.` : 'Empate técnico.', 50, LARG), M, 1170, 58, { size: 50, peso: 800 });
+    bloco(quebrar(ganhou ? `${ganhou} levou o ano.` : 'Empate técnico.', 50, LARG), M, 1176, 58, { size: 50, peso: 800 });
   return moldura('versus', 'Versus', COR.violeta, COR.branco, corpo);
 }
 
-export function renderCartoes(stats, opcoes = {}) {
-  const o = { nome: stats.nome || '', mostrarRepos: false, mensagem: 0, amigo: null, ...opcoes };
+export function renderCartoes(stats: Stats, opcoes: Partial<OpcoesCartao> = {}): Cartao[] {
+  const o: OpcoesCartao = { nome: stats.nome || '', mostrarRepos: false, mensagem: 0, rival: null, ...opcoes };
   o.nome = String(o.nome || '').trim().slice(0, 40);
   if (!stats.total) return [];
   const cartoes = [
@@ -442,6 +436,6 @@ export function renderCartoes(stats, opcoes = {}) {
   cartoes.push(tipos(stats), linguagens(stats));
   if (o.mensagem !== -1 && stats.desesperadas.length) cartoes.push(desesperada(stats, o));
   cartoes.push(persona(stats));
-  if (o.amigo) cartoes.push(versus(resumoPublico(stats, o.nome), validarResumo(o.amigo)));
+  if (o.rival) cartoes.push(versus(resumoDe(stats, o.nome), o.rival));
   return cartoes;
 }

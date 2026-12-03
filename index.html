@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self' data: blob: https://avatars.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'">
+<title>commitei: o Wrapped do seu ano de código, em português</title>
+<meta name="description" content="Digite o seu @ do GitHub e veja o seu ano em cartões, com uma história em tela cheia, trilha musical feita com os seus commits e versus com os amigos. Grátis e sem login.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="commitei: o Wrapped do seu ano de código">
+<meta property="og:description" content="Seu ano em cartões, com trilha musical feita com os seus commits e versus com os amigos. Em português, sem login.">
+<meta property="og:image" content="https://joaocarpim.github.io/commitei/social.png">
+<meta property="og:url" content="https://joaocarpim.github.io/commitei/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E0E24">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<header class="topo">
+  <a class="marca" href="./" aria-label="commitei, início">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24V12m10 12V8m10 16V14" /></svg>
+    commitei <span class="selo-ano" data-ano></span>
+  </a>
+  <nav aria-label="Seções">
+    <a href="#versus">Versus</a>
+    <a href="#privados">Repositórios privados</a>
+    <a href="https://github.com/joaocarpim/commitei" class="nav-github">GitHub</a>
+  </nav>
+</header>
+
+<main id="conteudo">
+  <section class="heroi">
+    <div class="grade-fundo" aria-hidden="true"></div>
+    <div class="heroi-texto">
+      <h1>Seu ano<br>em commits.</h1>
+      <p class="lead">Digite o seu @ do GitHub e veja o seu <span data-ano></span> em cartões, numa história em tela cheia e com uma trilha musical feita com os seus próprios commits.</p>
+      <form class="campo-usuario" id="form-perfil" novalidate>
+        <label for="usuario" class="so-leitor">Seu usuário do GitHub</label>
+        <span class="arroba" aria-hidden="true">@</span>
+        <input id="usuario" name="usuario" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="seu-usuario" required>
+        <button class="botao grande" type="submit">Abrir meu <span data-ano></span></button>
+      </form>
+      <p class="erro-campo" id="erro-perfil" role="alert"></p>
+      <div class="atalhos">
+        <button type="button" class="link" id="ver-exemplo">Ver um exemplo</button>
+        <a class="link" href="#privados">Tenho repositórios privados</a>
+      </div>
+      <ul class="confianca">
+        <li>Grátis e sem login</li>
+        <li>Em português</li>
+        <li>Com trilha sonora</li>
+      </ul>
+    </div>
+    <div class="baralho" aria-hidden="true">
+      <div class="carta c0"></div><div class="carta c1"></div><div class="carta c2"></div>
+    </div>
+  </section>
+
+  <section class="resultado" id="resultado" hidden aria-live="polite">
+    <div class="carregando" id="carregando" hidden>
+      <div class="trilho" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="carregando-titulo" id="carregando-titulo">Procurando o perfil</p>
+      <div class="barra-progresso"><span id="barra-progresso"></span></div>
+      <p class="carregando-detalhe" id="carregando-detalhe"></p>
+      <button type="button" class="botao fantasma pequeno" id="cancelar">Cancelar</button>
+    </div>
+    <div class="painel-resultado" id="painel-resultado" hidden>
+      <div class="cabeca-resultado">
+        <img class="avatar" id="avatar" alt="" width="88" height="88" hidden>
+        <div>
+          <p class="sobretitulo" id="fonte-dados"></p>
+          <h2 id="titulo-resultado"></h2>
+          <ul class="numeros" id="numeros"></ul>
+        </div>
+      </div>
+      <div class="acoes-resultado">
+        <button type="button" class="botao grande" id="assistir"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Assistir com trilha</button>
+        <button type="button" class="botao fantasma" id="assistir-mudo">Assistir sem som</button>
+        <button type="button" class="botao fantasma" id="copiar-link">Copiar link</button>
+        <button type="button" class="botao fantasma" id="baixar-todos">Baixar todos (PNG)</button>
+      </div>
+      <div class="faixa-trilha">
+        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div><strong id="trilha-nome"></strong><span id="trilha-info"></span></div>
+        <button type="button" class="botao fantasma pequeno" id="baixar-trilha">Baixar WAV</button>
+      </div>
+      <form class="desafio" id="form-desafio" novalidate>
+        <label for="rival">Desafiar alguém</label>
+        <div class="campo-usuario pequeno-campo">
+          <span class="arroba" aria-hidden="true">@</span>
+          <input id="rival" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario-do-amigo">
+          <button class="botao" type="submit">Comparar</button>
+        </div>
+        <p class="erro-campo" id="erro-desafio" role="alert"></p>
+      </form>
+      <div class="ajustes">
+        <div><label for="nome-cartao">Nome no cartão</label><input id="nome-cartao" maxlength="40" autocomplete="off"></div>
+        <div id="bloco-mensagem"><label for="mensagem">Mensagem do cartão de desespero</label><select id="mensagem"></select></div>
+        <label class="marcar"><input id="mostrar-repos" type="checkbox"> Mostrar o projeto mais ativo</label>
+      </div>
+      <p class="contagem" id="contagem"></p>
+      <div class="grade-cartoes" id="grade-cartoes"></div>
+    </div>
+  </section>
+
+  <section class="secao" aria-labelledby="t-cartoes">
+    <div class="miolo">
+      <h2 id="t-cartoes">Treze cartões, um ano inteiro</h2>
+      <p class="sub">Do seu horário favorito ao deploy na sexta, cada cartão sai em 1080×1350, o tamanho certo para LinkedIn e Instagram.</p>
+    </div>
+    <div class="esteira" aria-label="Cartões de exemplo, com dados inventados">
+      <div class="esteira-faixa" id="esteira-1"></div>
+      <div class="esteira-faixa reversa" id="esteira-2"></div>
+    </div>
+    <div class="miolo">
+      <ul class="destaques">
+        <li><strong>Deploy na sexta</strong><span>Commits na sexta depois das 16h, com o push mais tarde do ano num terminal.</span></li>
+        <li><strong>Commitou no feriado</strong><span>Tiradentes, Carnaval, Finados, com a Páscoa calculada para cada ano.</span></li>
+        <li><strong>Criou ou consertou</strong><span>Lê "fix", "corrige" e "adiciona" nas mensagens e mostra o tom do seu ano.</span></li>
+        <li><strong>A mensagem mais desesperada</strong><span>Aquele "agora vai!!!" das duas da manhã. Você escolhe se aparece.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="secao trilha-secao" aria-labelledby="t-trilha">
+    <div class="miolo duas">
+      <div>
+        <h2 id="t-trilha">Uma música feita com os seus commits</h2>
+        <p class="sub">Ninguém mais tem a mesma trilha que você.</p>
+        <ul class="regras">
+          <li><strong>Cada compasso é um mês.</strong> Mês cheio vira oito notas; mês parado fica só no acorde.</li>
+          <li><strong>O horário vira melodia.</strong> Commit à noite canta uma oitava acima.</li>
+          <li><strong>O perfil vira estilo.</strong> A Coruja toca lo-fi em lá menor; O Maratonista, um sprint em mi mixolídio.</li>
+        </ul>
+        <button type="button" class="botao" id="ouvir-exemplo">Ouvir a trilha do exemplo</button>
+      </div>
+      <div class="partitura" aria-hidden="true" id="partitura"></div>
+    </div>
+  </section>
+
+  <section class="secao" id="versus" aria-labelledby="t-versus">
+    <div class="miolo">
+      <div class="versus-caixa">
+        <h2 id="t-versus">Quem levou o ano?</h2>
+        <p class="sub">Compare dois perfis em commits, dias ativos, sequência, madrugada, deploy na sexta e estrelas. O link do versus abre direto no resultado.</p>
+        <form class="versus-form" id="form-versus" novalidate>
+          <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="vs-a" aria-label="Primeiro usuário" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="voce"></div>
+          <span class="vs" aria-hidden="true">vs</span>
+          <div class="campo-usuario"><span class="arroba" aria-hidden="true">@</span><input id="vs-b" aria-label="Segundo usuário" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="amigo"></div>
+          <button class="botao grande" type="submit">Comparar</button>
+        </form>
+        <p class="erro-campo" id="erro-versus" role="alert"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="privados" aria-labelledby="t-privados">
+    <div class="miolo duas">
+      <div>
+        <h2 id="t-privados">Seus repositórios privados, sem sair da sua máquina</h2>
+        <p class="sub">O GitHub só mostra o que é público. Para contar os projetos da empresa, rode um comando na pasta onde ficam os seus projetos e solte o arquivo aqui. Ele é lido no seu navegador e não é enviado para lugar nenhum.</p>
+        <ol class="passos">
+          <li>Abra o terminal na pasta dos seus projetos.</li>
+          <li>Cole o comando do seu sistema. Ele cria o arquivo <code>commitei.txt</code>.</li>
+          <li>Solte o arquivo no quadro ao lado.</li>
+        </ol>
+        <div class="abas" role="tablist" aria-label="Sistema operacional">
+          <button role="tab" type="button" aria-selected="true" data-aba="unix" id="aba-unix">macOS e Linux</button>
+          <button role="tab" type="button" aria-selected="false" data-aba="windows" id="aba-windows">Windows (PowerShell)</button>
+        </div>
+        <div class="comando" role="tabpanel" aria-labelledby="aba-unix" id="painel-comando">
+          <pre><code id="comando"></code></pre>
+          <button type="button" class="botao pequeno" id="copiar-comando">Copiar</button>
+        </div>
+      </div>
+      <label class="soltar" id="soltar" for="arquivo-log">
+        <input type="file" id="arquivo-log" accept=".txt,text/plain">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V10m-9 9 9-9 9 9M10 38h28"/></svg>
+        <strong>Solte o commitei.txt aqui</strong>
+        <span>ou clique para escolher o arquivo</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="secao" aria-labelledby="t-comparar">
+    <div class="miolo">
+      <h2 id="t-comparar">Por que o commitei</h2>
+      <div class="tabela-rolar">
+        <table class="comparar">
+          <thead><tr><th scope="col"><span class="so-leitor">Recurso</span></th><th scope="col">Outros Wrapped</th><th scope="col">commitei</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Idioma</th><td>Inglês</td><td>Português, com piadas de dev brasileiro</td></tr>
+            <tr><th scope="row">Formato</th><td>Uma página e um cartão</td><td>História em tela cheia e 13 cartões</td></tr>
+            <tr><th scope="row">Trilha sonora</th><td>Não tem</td><td>Composta com os seus commits, em WAV</td></tr>
+            <tr><th scope="row">Repositórios privados</th><td>Ficam de fora</td><td>Entram pela importação, sem sair da máquina</td></tr>
+            <tr><th scope="row">Versus</th><td>Pelo site</td><td>Pelo site, com link direto e cartão para postar</td></tr>
+            <tr><th scope="row">Cadastro</th><td>Não pede</td><td>Não pede</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" aria-labelledby="t-faq">
+    <div class="miolo estreito">
+      <h2 id="t-faq">Perguntas</h2>
+      <details><summary>De onde vêm os dados?</summary><p>Da API pública do GitHub, consultada direto do seu navegador. Só entram commits públicos que o GitHub associa ao seu perfil, na branch principal de cada repositório. Não existe servidor do commitei no meio.</p></details>
+      <details><summary>Por que demora às vezes?</summary><p>Sem login, o GitHub permite 10 buscas por minuto e 1.000 resultados por busca. Perfis com muitos commits precisam de várias buscas, e o commitei espera a liberação sozinho, com contagem regressiva.</p></details>
+      <details><summary>Faltaram commits. Por quê?</summary><p>Commits em repositórios privados, em forks ou feitos com um e-mail que não está na sua conta do GitHub não aparecem na busca. Para contar tudo, use a importação dos repositórios privados.</p></details>
+      <details><summary>A importação envia o meu código?</summary><p>Não. O arquivo tem só datas, mensagens, nomes de repositório e contagem de linhas. Ele é lido pelo navegador, e a página nem tem permissão para enviar dados a outro lugar além da API do GitHub.</p></details>
+      <details><summary>O horário está certo?</summary><p>Vale o relógio gravado em cada commit. Quem commitou às 23h em Tóquio aparece como 23h.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="miolo">
+    <p><strong>commitei</strong>, de código aberto. <a href="https://github.com/joaocarpim/commitei">Repositório</a><span class="separar" aria-hidden="true">/</span><a href="https://github.com/joaocarpim/commitei/issues">Sugerir uma ideia</a></p>
+    <p class="fino">Feito por <a href="https://github.com/joaocarpim">@joaocarpim</a>. Não é afiliado ao GitHub. Fonte Bricolage Grotesque (SIL OFL).</p>
+  </div>
+</footer>
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

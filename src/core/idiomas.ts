@@ -1,6 +1,6 @@
 // Descobre a linguagem pelo nome do arquivo e ignora o que é gerado.
 
-const EXT = {
+const EXT: Record<string, string> = {
   js: 'JavaScript', jsx: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScript',
   ts: 'TypeScript', tsx: 'TypeScript',
   py: 'Python', php: 'PHP', java: 'Java', kt: 'Kotlin', kts: 'Kotlin', swift: 'Swift',
@@ -11,7 +11,7 @@ const EXT = {
   blade: 'PHP', twig: 'Twig', ejs: 'HTML', hbs: 'HTML',
 };
 
-const POR_NOME = { dockerfile: 'Docker', makefile: 'Make' };
+const POR_NOME: Record<string, string> = { dockerfile: 'Docker', makefile: 'Make' };
 
 // Arquivos que não foram escritos por uma pessoa.
 const GERADO = [
@@ -21,20 +21,20 @@ const GERADO = [
   /\.(map|snap|lock|svg|png|jpg|jpeg|gif|ico|woff2?|ttf|eot|pdf|zip)$/i,
 ];
 
-export function ehGerado(caminho) {
+export function ehGerado(caminho: string): boolean {
   return GERADO.some((re) => re.test(caminho));
 }
 
 // Remove o formato de renomeação do numstat: "src/{a => b}/x.js" e "a.js => b.js".
-export function nomeFinal(caminho) {
+export function nomeFinal(caminho: string): string {
   return caminho
     .replace(/\{([^{}]*) => ([^{}]*)\}/g, '$2')
     .replace(/^.* => /, '')
     .replace(/\/\//g, '/');
 }
 
-export function idiomaDe(caminho) {
-  const base = caminho.split('/').pop().toLowerCase();
+export function idiomaDe(caminho: string): string | null {
+  const base = (caminho.split('/').pop() ?? '').toLowerCase();
   if (POR_NOME[base]) return POR_NOME[base];
   const i = base.lastIndexOf('.');
   if (i < 0) return null;

@@ -1,7 +1,7 @@
 // Feriados nacionais do Brasil, mais Carnaval e Corpus Christi (pontos facultativos
 // nacionais, mas folga para quase todo mundo).
 
-function pascoa(ano) {
+function pascoa(ano: number): number {
   // Algoritmo de Meeus/Jones/Butcher (calendário gregoriano).
   const a = ano % 19;
   const b = Math.floor(ano / 100);
@@ -20,11 +20,11 @@ function pascoa(ano) {
   return Date.UTC(ano, mes - 1, dia);
 }
 
-export function feriados(ano) {
+export function feriados(ano: number): Map<string, string> {
   const p = pascoa(ano);
   const DIA = 86400000;
-  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const lista = [
+  const iso = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+  const lista: [string, string][] = [
     [`${ano}-01-01`, 'Ano-Novo'],
     [iso(p - 48 * DIA), 'Carnaval'],
     [iso(p - 47 * DIA), 'Carnaval'],

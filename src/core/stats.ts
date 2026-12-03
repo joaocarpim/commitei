@@ -1,5 +1,6 @@
-import { diaDaSemana, diasNoAno, numeroDoDia, dataDoNumero } from './datas.js';
-import { feriados } from './feriados.js';
+import { diaDaSemana, diasNoAno, numeroDoDia, dataDoNumero } from './datas';
+import { feriados } from './feriados';
+import type { Commit, Fonte, MensagemCandidata, Persona, Stats } from './tipos';
 
 const NAO_E_LINGUAGEM = new Set(['Markdown', 'JSON', 'YAML', 'XML']);
 
@@ -19,7 +20,7 @@ const FRASES_DE_DESESPERO = [
 ];
 
 // Classifica pelo que a mensagem diz, em português ou no padrão feat/fix.
-export function tipoDoCommit(msg) {
+export function tipoDoCommit(msg: string): keyof Stats['tipos'] {
   const m = msg.toLowerCase();
   if (/^\s*(fix|hotfix|revert)\b|\b(fix|fixes|fixed|bug|bugfix|corrig\w*|corre[cç][aã]o|conserta\w*|erro)\b/.test(m)) return 'corrigiu';
   if (/^\s*feat\b|\b(add|adiciona\w*|cria\w*|nov[oa]s?|implementa\w*|feature|inicial|initial)\b/.test(m)) return 'criou';
@@ -27,11 +28,11 @@ export function tipoDoCommit(msg) {
   return 'outros';
 }
 
-function normalizarMensagem(msg) {
+function normalizarMensagem(msg: string): string {
   return msg.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
 }
 
-export function pontuarDesespero(msg, hora, repeticoes) {
+export function pontuarDesespero(msg: string, hora: number, repeticoes: number): number {
   let pontos = 0;
   for (const re of FRASES_DE_DESESPERO) if (re.test(msg)) pontos += 4;
   if (/!{2,}/.test(msg)) pontos += 3;
@@ -45,18 +46,19 @@ export function pontuarDesespero(msg, hora, repeticoes) {
   return pontos;
 }
 
-function topN(mapa, n) {
+function topN<K extends string>(mapa: Map<K, number>, n: number): [K, number][] {
   return [...mapa.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, n);
 }
 
-function maiorIndice(lista) {
+function maiorIndice(lista: number[]): number {
   let melhor = 0;
   lista.forEach((v, i) => { if (v > lista[melhor]) melhor = i; });
   return melhor;
 }
 
-function arquetipo(s) {
-  const t = s.total || 1;
+type Base = Omit<Stats, 'persona'>;
+
+function arquetipo(s: Base): Persona {
   const candidatos = [
     { id: 'coruja', ok: s.madrugadaPct >= 0.18, peso: s.madrugadaPct, titulo: 'A Coruja',
       texto: `${Math.round(s.madrugadaPct * 100)}% dos seus commits saíram depois da meia-noite. O bug sabe, o travesseiro também.` },
@@ -78,29 +80,31 @@ function arquetipo(s) {
   return { id: 'constante', titulo: 'O Constante', texto: `Ritmo estável, ${s.mediaPorDiaAtivo.toFixed(1).replace('.', ',')} commits por dia ativo. Sem drama.` };
 }
 
-export function calcular(commits, { ano, nome = '' }) {
-  const horas = Array(24).fill(0);
-  const semana = Array(7).fill(0);
-  const meses = Array(12).fill(0);
-  const porDia = {};
-  const linhasPorDia = {};
-  const horariosPorDia = {};
-  const porRepo = new Map();
-  const idiomas = new Map();
-  const palavras = new Map();
+export interface OpcoesCalculo { ano: number; nome?: string; usuario?: string; fonte?: Fonte; estrelas?: number | null }
+
+export function calcular(commits: Commit[], { ano, nome = '', usuario = '', fonte = 'log', estrelas = null }: OpcoesCalculo): Stats {
+  const horas: number[] = Array(24).fill(0);
+  const semana: number[] = Array(7).fill(0);
+  const meses: number[] = Array(12).fill(0);
+  const porDia: Record<string, number> = {};
+  const linhasPorDia: Record<string, number> = {};
+  const horariosPorDia: Record<string, string[]> = {};
+  const porRepo = new Map<string, number>();
+  const idiomas = new Map<string, number>();
+  const palavras = new Map<string, number>();
   const contagens = { fix: 0, ajuste: 0, corrige: 0, wip: 0, teste: 0 };
   let linhasAdd = 0;
   let linhasDel = 0;
   let semMensagemReal = 0;
-  const repeticoesNoDia = new Map();
-  const candidatas = [];
+  const repeticoesNoDia = new Map<string, number>();
+  const candidatas: (MensagemCandidata & { horaNum: number })[] = [];
   const listaFeriados = feriados(ano);
-  const noFeriado = new Map();
+  const noFeriado = new Map<string, number>();
   let sextou = 0;
-  let sextaMaisTarde = null;
+  let sextaMaisTarde: { data: string; hora: string; relogio: string } | null = null;
   let almoco = 0;
   const tipos = { criou: 0, corrigiu: 0, ajustou: 0, outros: 0 };
-  let maiorCommit = null;
+  let maiorCommit: { linhas: number; data: string } | null = null;
 
   for (const c of commits) {
     horas[c.hora]++;
@@ -150,8 +154,8 @@ export function calcular(commits, { ano, nome = '' }) {
   const numeros = datas.map(numeroDoDia);
 
   // Maior sequência e maior pausa entre dias com commit.
-  let sequencia = { dias: total ? 1 : 0, inicio: datas[0] || null, fim: datas[0] || null };
-  let pausa = { dias: 0, de: null, ate: null };
+  let sequencia: Stats['sequencia'] = { dias: total ? 1 : 0, inicio: datas[0] || null, fim: datas[0] || null };
+  let pausa: Stats['pausa'] = { dias: 0, de: null, ate: null };
   let inicioAtual = 0;
   for (let i = 1; i < numeros.length; i++) {
     const salto = numeros[i] - numeros[i - 1];
@@ -164,7 +168,7 @@ export function calcular(commits, { ano, nome = '' }) {
     }
   }
 
-  let diaInsano = null;
+  let diaInsano: Stats['diaInsano'] = null;
   for (const d of datas) {
     if (!diaInsano || porDia[d] > diaInsano.commits || (porDia[d] === diaInsano.commits && linhasPorDia[d] > diaInsano.linhas)) {
       const h = horariosPorDia[d].slice().sort();
@@ -188,7 +192,7 @@ export function calcular(commits, { ano, nome = '' }) {
   const topLang = topN(idiomas, 6).map(([n, linhas]) => ({ nome: n, linhas, pct: linhas / somaLang }));
 
   let desesperadas = candidatas.filter((c) => c.pontos >= 3).sort((a, b) => b.pontos - a.pontos || (a.data < b.data ? 1 : -1)).slice(0, 5);
-  let tipoMensagem = 'desespero';
+  let tipoMensagem: Stats['tipoMensagem'] = 'desespero';
   if (!desesperadas.length) {
     // Sem drama de verdade: a mais curta, de preferência de madrugada.
     tipoMensagem = 'curta';
@@ -198,8 +202,9 @@ export function calcular(commits, { ano, nome = '' }) {
       .slice(0, 5);
   }
 
-  const s = {
-    ano, nome, total, dias: datas.length,
+  const linhasConhecidas = linhasAdd + linhasDel > 0;
+  const s: Base = {
+    ano, nome, usuario, fonte, linhasConhecidas, estrelas, total, dias: datas.length,
     nRepos: porRepo.size,
     repos: topN(porRepo, 8).map(([n, c]) => ({ nome: n, commits: c })),
     primeiro: datas[0] || null, ultimo: datas[datas.length - 1] || null,
@@ -219,13 +224,10 @@ export function calcular(commits, { ano, nome = '' }) {
     sextou, sextaMaisTarde: sextaMaisTarde ? { data: sextaMaisTarde.data, hora: sextaMaisTarde.hora } : null,
     feriados: topN(noFeriado, 5).map(([nome, n]) => ({ nome, n })),
     feriadoTotal: [...noFeriado.values()].reduce((a, b) => a + b, 0),
-    almoco, tipos, maiorCommit,
-    primeiroCommit: commits[0] ? { data: commits[0].data, hora: commits[0].relogio.slice(11, 16) } : null,
-    ultimoCommit: commits.length ? { data: commits[commits.length - 1].data, hora: commits[commits.length - 1].relogio.slice(11, 16) } : null,
+    almoco, tipos, maiorCommit: linhasConhecidas ? maiorCommit : null,
     mediaPorDiaAtivo: datas.length ? total / datas.length : 0,
     top10Pct: total ? top10 / total : 0,
     diasNoAno: diasNoAno(ano),
   };
-  s.persona = arquetipo(s);
-  return s;
+  return { ...s, persona: arquetipo(s) };
 }

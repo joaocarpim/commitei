@@ -1,7 +1,8 @@
 // Dados inventados para mostrar como fica, sem precisar de um repositório.
 // Mesma semente, mesmo resultado.
+import type { Commit } from './tipos';
 
-function aleatorio(semente) {
+function aleatorio(semente: number): () => number {
   let a = semente >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -12,7 +13,7 @@ function aleatorio(semente) {
   };
 }
 
-const MENSAGENS = [
+const MENSAGENS: [string, number][] = [
   ['feat: tela de cadastro', 6], ['fix: erro no login', 6], ['ajuste no layout', 7], ['ajustes', 5], ['wip', 4],
   ['corrige validação de cpf', 4], ['refactor: separa serviço de pagamento', 3], ['fix', 5], ['atualiza dependências', 3],
   ['feat: filtro por data', 4], ['fix: fuso horário no relatório', 3], ['teste do webhook', 3], ['remove código morto', 2],
@@ -21,11 +22,11 @@ const MENSAGENS = [
   ['por favor funciona', 1], ['.', 1],
 ];
 
-const LINGUAGENS = [
+const LINGUAGENS: [Record<string, number>, number][] = [
   [{ TypeScript: 1 }, 9], [{ PHP: 1 }, 4], [{ JavaScript: 1 }, 4], [{ CSS: 1 }, 3], [{ SQL: 1 }, 2], [{ TypeScript: 0.6, CSS: 0.4 }, 4], [{ Shell: 1 }, 1],
 ];
 
-function sortear(rand, lista) {
+function sortear<T>(rand: () => number, lista: [T, number][]): T {
   const total = lista.reduce((a, [, p]) => a + p, 0);
   let x = rand() * total;
   for (const [valor, p] of lista) {
@@ -35,7 +36,7 @@ function sortear(rand, lista) {
   return lista[0][0];
 }
 
-export function commitsDeDemonstracao(ano = 2026) {
+export function commitsDeDemonstracao(ano = 2026): Commit[] {
   const rand = aleatorio(ano * 7 + 3);
   const repos = ['api-core', 'painel-web', 'app-mobile', 'infra'];
   const horasPeso = Array.from({ length: 24 }, (_, h) => {
@@ -45,7 +46,7 @@ export function commitsDeDemonstracao(ano = 2026) {
     if (h >= 3 && h <= 7) return 0.4;
     return 2;
   });
-  const commits = [];
+  const commits: Commit[] = [];
   let n = 0;
   const ate = Date.UTC(ano, 10, 30);
   for (let t = Date.UTC(ano, 0, 1); t <= ate; t += 86400000) {
@@ -61,18 +62,18 @@ export function commitsDeDemonstracao(ano = 2026) {
     let quantos = 1 + Math.floor(-Math.log(1 - rand()) * 2.4);
     if (mes === 9 && dia === 14) quantos = 31;
     for (let i = 0; i < quantos; i++) {
-      const hora = sortear(rand, horasPeso.map((p, h) => [h, p]));
+      const hora = sortear(rand, horasPeso.map((p, h): [number, number] => [h, p]));
       const minuto = Math.floor(rand() * 60);
       const msg = sortear(rand, MENSAGENS);
       const mix = sortear(rand, LINGUAGENS);
       const linhas = 4 + Math.floor(-Math.log(1 - rand()) * 55);
-      const idiomas = {};
+      const idiomas: Record<string, number> = {};
       for (const [lang, parte] of Object.entries(mix)) idiomas[lang] = Math.round(linhas * parte);
       const add = Math.round(linhas * 0.68);
       const relogio = `${data}T${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}:00`;
       commits.push({
-        hash: `demo${n++}`, iso: `${relogio}-03:00`, relogio, data, hora, minuto, msg, add, del: linhas - add, idiomas,
-        repo: sortear(rand, repos.map((r, i) => [r, [6, 5, 3, 1][i]])),
+        hash: `demo${n++}`, relogio, data, hora, minuto, msg, add, del: linhas - add, idiomas,
+        repo: sortear(rand, repos.map((r, i): [string, number] => [r, [6, 5, 3, 1][i]])),
       });
     }
   }
