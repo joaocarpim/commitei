@@ -100,3 +100,12 @@ export interface OpcoesCartao {
   mensagem: number;
   rival: Resumo | null;
 }
+
+/** Posição em relação a quem já usou o commitei: percentual de perfis abaixo, de 0 a 100. */
+export interface Comunidade {
+  amostra: number;
+  total: number;
+  dias: number;
+  sequencia: number;
+  madrugada: number;
+}

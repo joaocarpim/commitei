@@ -11,7 +11,7 @@ const FONTE = "'Bricolage Grotesque','Segoe UI','Helvetica Neue',Arial,sans-seri
 
 export const COR = {
   cobalto: '#2336F0', ouro: '#FFC529', pinho: '#0F5B46', gelo: '#EEF1F6',
-  rosa: '#FF3E8E', violeta: '#6D3BF2', tangerina: '#FF6A2B', tinta: '#15152B', branco: '#FFFFFF',
+  rosa: '#FF3E8E', verdeClaro: '#7EF0B4', violeta: '#6D3BF2', tangerina: '#FF6A2B', tinta: '#15152B', branco: '#FFFFFF',
 };
 
 export function esc(s: unknown): string {
