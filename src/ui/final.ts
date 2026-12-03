@@ -339,3 +339,83 @@ export function cenaVersus(a: Stats, b: Stats, imgA: HTMLImageElement | null, im
     },
   };
 }
+
+export interface MembroCena { stats: Stats; img: HTMLImageElement | null; xp: number }
+
+// Pódio do time: blocos sobem, fotos caem em cima, coroa no primeiro lugar.
+export function cenaTime(membros: MembroCena[]): Cena {
+  const confeteLista = criarConfetes(membros.reduce((a, m) => a + m.stats.total, 7));
+  const podio = membros.slice(0, 3);
+  const resto = membros.slice(3);
+  const lugares = [1, 0, 2].filter((i) => i < podio.length);
+  const alturas = [440, 320, 230];
+  const largura = 280;
+  const base = 1150;
+  const coroaEm = 2700;
+  return {
+    duracao: 5800,
+    desenhar(g, t) {
+      g.fillStyle = C.violeta;
+      g.fillRect(0, 0, LARGURA, ALTURA);
+      fundoDeCommits(g, t, 21, C.branco);
+      confetes(g, confeteLista, t - coroaEm);
+      texto(g, 'O pódio do time', LARGURA / 2, 140 + (1 - saida(fase(t, 200, 500))) * 30, 64, { alinhar: 'center', alfa: fase(t, 200, 500) });
+      lugares.forEach((pos, k) => {
+        const m = podio[pos];
+        const x = LARGURA / 2 + (k - (lugares.length - 1) / 2) * (largura + 24) - largura / 2;
+        const atraso = [1300, 900, 600][pos];
+        const sobe = elastico(fase(t, atraso, 700));
+        const h = alturas[pos] * Math.max(0, sobe);
+        const cor = [C.ouro, '#D7DCE8', '#E39B5B'][pos];
+        g.fillStyle = cor;
+        g.beginPath();
+        g.roundRect(x, base - h, largura, h, 18);
+        g.fill();
+        if (sobe > 0.6) {
+          texto(g, `${pos + 1}º`, x + largura / 2, base - h + 120, 104, { alinhar: 'center', cor: C.tinta, alfa: fase(t, atraso + 300, 300) });
+          texto(g, `${fmt(m.xp)} XP`, x + largura / 2, base - h + 168, 32, { alinhar: 'center', cor: C.tinta, alfa: fase(t, atraso + 400, 300) });
+        }
+        const pf = fase(t, 1700 + pos * 180, 650);
+        if (pf > 0) {
+          const r = pos === 0 ? 96 : 78;
+          const destino = base - alturas[pos] - r - 66;
+          const cy = -200 + (destino + 200) * elastico(pf);
+          foto(g, m.img, m.stats, x + largura / 2, cy, r, cor);
+          texto(g, nomeDe(m.stats), x + largura / 2, base - alturas[pos] - 22, 30, { alinhar: 'center', maxLarg: largura, alfa: pf });
+        }
+      });
+      // Coroa no primeiro lugar
+      const pc = fase(t, coroaEm, 800);
+      if (pc > 0 && podio.length) {
+        const k = lugares.indexOf(0);
+        const x = LARGURA / 2 + (k - (lugares.length - 1) / 2) * (largura + 24);
+        const topo = base - alturas[0] - 96 * 2 - 66 - 100;
+        desenharCoroa(g, x, -220 + (topo + 220) * elastico(pc), 140);
+      }
+      // Quarto e quinto lugares, pequenos, embaixo do título
+      resto.forEach((m, i) => {
+        const p = fase(t, 2300 + i * 150, 400);
+        if (p <= 0) return;
+        const x = LARGURA / 2 + (i - (resto.length - 1) / 2) * 260;
+        g.save();
+        g.globalAlpha = p;
+        foto(g, m.img, m.stats, x - 70, 240, 38, C.branco);
+        g.restore();
+        texto(g, `${i + 4}º ${nomeDe(m.stats)}`, x - 22, 250, 26, { maxLarg: 190, alfa: p });
+      });
+      if (podio.length) {
+        const pt = fase(t, coroaEm + 600, 500);
+        if (pt > 0) {
+          g.save();
+          g.translate(LARGURA / 2, 1226);
+          const esc = 1 + (1 - saida(pt)) * 0.7;
+          g.scale(esc, esc);
+          texto(g, `${nomeDe(podio[0].stats)} é o MVP do time`, 0, 0, 58, { alinhar: 'center', cor: C.ouro, alfa: pt, maxLarg: LARGURA - 120 });
+          g.restore();
+        }
+      }
+      texto(g, 'commitei', 84, 1300, 34);
+      texto(g, 'joaocarpim.github.io/commitei', 996, 1300, 26, { peso: 500, alinhar: 'right', alfa: 0.75 });
+    },
+  };
+}
