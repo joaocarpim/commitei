@@ -7,6 +7,7 @@ jobs:
   testes:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         node: [18, 20, 22]
     steps:
@@ -14,5 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils
       - run: git config --global init.defaultBranch main
       - run: npm test
