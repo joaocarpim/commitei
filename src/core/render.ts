@@ -90,7 +90,7 @@ function capa(s: Stats, o: OpcoesCartao): Cartao {
     t(M, 160, 'Seu ano em commits', { size: 56 }) +
     t(M - 10, yAno, ano, { size: tamanho, peso: 800, cor: COR.ouro, ls: -tamanho * 0.02 }) +
     (o.nome ? t(M, yAno + 100, `de ${o.nome}`, { size: 72, peso: 800 }) : '') +
-    bloco(quebrar(s.fonte === 'log' ? 'Feito na sua máquina. Nenhum commit saiu daqui.' : s.usuario ? `@${s.usuario}, em commits públicos.` : 'Um ano inteiro de commits.', 40, LARG), M, yAno + (o.nome ? 176 : 110), 54, { size: 40, op: 0.85 }) +
+    bloco(quebrar(s.fonte === 'log' ? 'Feito na sua máquina. Nenhum commit saiu daqui.' : s.usuario ? `@${s.usuario}, em commits ${s.repos.some((r) => r.nome.startsWith('privado-')) ? 'públicos e privados' : 'públicos'}.` : 'Um ano inteiro de commits.', 40, LARG), M, yAno + (o.nome ? 176 : 110), 54, { size: 40, op: 0.85 }) +
     barras;
   return moldura('capa', 'Capa', COR.cobalto, COR.branco, corpo);
 }

@@ -36,3 +36,12 @@ export async function descobrirUsuario(token: string): Promise<string | null> {
     return ((await r.json()) as { login?: string }).login || null;
   } catch { return null; }
 }
+
+// Pede ao servidor para invalidar o token no GitHub. Devolve true se o GitHub confirmou.
+export async function invalidar(api: string, token: string): Promise<boolean> {
+  if (!api) return false;
+  try {
+    const r = await fetch(`${api}/api/sair`, { method: 'POST', body: token, headers: { 'content-type': 'text/plain' }, keepalive: true });
+    return r.ok;
+  } catch { return false; }
+}

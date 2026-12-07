@@ -113,7 +113,7 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 - **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
 - **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
 - **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
-- **Login opcional com o GitHub:** inclui os seus repositórios privados e de organizações na conta. O token fica só na aba do navegador e só viaja para `api.github.com`; o servidor não guarda nada. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
+- **Login opcional com o GitHub:** inclui os seus repositórios privados e de organizações na conta. O login vale para uma análise só: quando ela termina, o site pede ao GitHub para invalidar o token, sai da conta e mostra um aviso explicando o motivo. O token nunca fica guardado no servidor. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
 
 ### Como ligar
 

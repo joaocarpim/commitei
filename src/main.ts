@@ -10,7 +10,7 @@ import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
 import type { Cartao, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
-import { descobrirUsuario, gravarSessao, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
+import { descobrirUsuario, gravarSessao, invalidar, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
 import { Tocador, gerarWav } from './ui/som';
 import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
 import { criarHistoria, type ConteudoHistoria } from './ui/historia';
@@ -441,7 +441,30 @@ function conteudoDe(a: Analise): ConteudoHistoria {
   return { cartoes: a.cartoes, cena: a.cena, acoes: montarAcoes(a), rotulo: a.rotulo };
 }
 
+// Depois de uma análise com login: invalida o token, sai da conta e explica o motivo.
+async function encerrarSessaoSegura(): Promise<void> {
+  const token = sessao?.token;
+  usouLogin = false;
+  if (!token) return;
+  sessao = null;
+  sair();
+  try { Object.keys(sessionStorage).filter((k) => k.endsWith(':privado')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* nada a limpar */ }
+  mostrarSessao();
+  const confirmado = await invalidar(API, token);
+  const caixa = $('aviso-seguranca') as HTMLDialogElement;
+  $('aviso-invalidado').textContent = confirmado
+    ? 'O GitHub confirmou: o acesso usado nesta análise já não vale mais.'
+    : 'Não consegui confirmar com o GitHub que o acesso foi invalidado. Por garantia, revogue o commitei no link abaixo.';
+  $('aviso-invalidado').classList.toggle('alerta', !confirmado);
+  await new Promise<void>((ok) => {
+    caixa.addEventListener('close', () => ok(), { once: true });
+    caixa.showModal();
+    $('aviso-ok').focus();
+  });
+}
+
 function apresentar(a: Analise): void {
+  if (usouLogin) { void encerrarSessaoSegura().then(() => apresentar(a)); return; }
   atual = a;
   trocarTrilha(a.trilha);
   $('rever').hidden = true;
@@ -473,6 +496,7 @@ function contagemEspera(titulo: string): (ate: number) => void {
 }
 
 let sessao: Sessao | null = lerSessao();
+let usouLogin = false; // a análise atual usou o token: ao terminar, sai da conta
 const CACHE = 'commitei:v2:';
 const ehMeu = (usuario: string): boolean => Boolean(sessao && sessao.usuario.toLowerCase() === usuario.toLowerCase());
 const chaveCache = (usuario: string): string => `${CACHE}${usuario.toLowerCase()}:${ANO}${ehMeu(usuario) ? ':privado' : ''}`;
@@ -516,6 +540,7 @@ async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90)
   const titulo = `Lendo os commits de @${usuario}`;
   historia.carregando(`Procurando @${usuario}`, '', base + 2);
   const meu = ehMeu(usuario);
+  if (sessao) usouLogin = true;
   const cliente = new ClienteGithub(undefined, contagemEspera(titulo), undefined, sessao?.token ?? null);
   const { perfil, repos } = await cliente.perfil(usuario, sinal, meu);
   const foto = fotoComoDataUrl(`${perfil.avatar}${perfil.avatar.includes('?') ? '&' : '?'}s=320`, sinal);
@@ -542,6 +567,7 @@ function falhou(e: unknown, campo: string): void {
   clearInterval(timerEspera);
   if ((e as Error).name === 'AbortError') return;
   if (e instanceof ErroGithub && e.tipo === 'sessao') { sair(); sessao = null; mostrarSessao(); }
+  if (usouLogin && sessao) { const t = sessao.token; usouLogin = false; sessao = null; sair(); mostrarSessao(); void invalidar(API, t); }
   historia.fechar();
   $(campo).textContent = e instanceof ErroGithub ? e.message : 'Algo deu errado ao falar com o GitHub. Tente de novo.';
   $(campo).scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'center' });
@@ -571,7 +597,8 @@ async function iniciarSessao(): Promise<void> {
   }
   mostrarSessao();
   $('entrar').addEventListener('click', () => { window.location.href = `${API}/api/login`; });
-  $('sair').addEventListener('click', () => { sair(); sessao = null; mostrarSessao(); });
+  $('sair').addEventListener('click', () => { const t = sessao?.token; sair(); sessao = null; mostrarSessao(); if (t) void invalidar(API, t); });
+  $('aviso-ok').addEventListener('click', () => ($('aviso-seguranca') as HTMLDialogElement).close());
 }
 void iniciarSessao();
 
