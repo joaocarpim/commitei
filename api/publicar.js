@@ -1,0 +1,91 @@
+// Gerado por servidor/empacotar.mjs. Não edite: altere servidor/ e rode npm run api.
+
+// src/core/stats.ts
+var IGNORADAS = new Set("the and for with from into this that merge branch pull request para com uma uns umas nos nas das dos que n\xE3o por mais sem como seu sua ser foi s\xE3o tem mas tamb\xE9m isso esse essa este esta aqui ainda quando onde pra pro num numa ele ela eles elas voc\xEA nosso nossa est\xE1 est\xE3o".split(" "));
+
+// servidor/comum.ts
+var SITE = process.env.COMMITEI_SITE_URL || "https://joaocarpim.github.io/commitei/";
+var REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
+var REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+var temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
+async function redis(comandos) {
+  if (!temRedis) return null;
+  try {
+    const r = await fetch(`${REDIS_URL}/pipeline`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify(comandos.map((c) => c.map(String)))
+    });
+    if (!r.ok) return null;
+    const dados = await r.json();
+    return dados.map((d) => d.result);
+  } catch {
+    return null;
+  }
+}
+var SEIS_HORAS = 6 * 3600 * 1e3;
+async function revogar(token) {
+  const id = process.env.GITHUB_CLIENT_ID;
+  const segredo = process.env.GITHUB_CLIENT_SECRET;
+  if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
+  try {
+    const r = await fetch(`https://api.github.com/applications/${id}/token`, {
+      method: "DELETE",
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Basic ${btoa(`${id}:${segredo}`)}`,
+        "content-type": "application/json",
+        "user-agent": "commitei"
+      },
+      body: JSON.stringify({ access_token: token })
+    });
+    return r.status === 204 || r.status === 404;
+  } catch {
+    return false;
+  }
+}
+var CODIGO_CONVITE = /^[a-z0-9]{10}$/;
+var TRINTA_DIAS = 30 * 24 * 3600;
+
+// servidor/publicar.ts
+var cors = { "access-control-allow-origin": "*", "cache-control": "no-store", "content-type": "application/json; charset=utf-8" };
+var resposta = (corpo, status = 200) => new Response(JSON.stringify(corpo), { status, headers: cors });
+var LIMITE = { versus: 2, time: 5 };
+async function POST(req) {
+  const bruto = await req.text();
+  let p;
+  try {
+    p = JSON.parse(bruto);
+  } catch {
+    return resposta({ erro: "Pedido inv\xE1lido." }, 400);
+  }
+  const token = typeof p.token === "string" ? p.token : "";
+  const terminar = async (corpo, status = 200) => resposta({ ...corpo, revogado: await revogar(token) }, status);
+  if (bruto.length > 4e5) return terminar({ erro: "Dados grandes demais." }, 413);
+  if (!temRedis) return terminar({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
+  if (!p.c || !CODIGO_CONVITE.test(p.c) || !p.stats || !p.perfil?.usuario) return terminar({ erro: "Pedido inv\xE1lido." }, 400);
+  let login = "";
+  try {
+    const r = await fetch("https://api.github.com/user", { headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "commitei" } });
+    if (r.ok) login = (await r.json()).login || "";
+  } catch {
+  }
+  const dono = login.toLowerCase();
+  if (!dono || dono !== String(p.stats.usuario).toLowerCase() || dono !== p.perfil.usuario.toLowerCase()) {
+    return terminar({ erro: "N\xE3o consegui confirmar que esses n\xFAmeros s\xE3o seus." }, 403);
+  }
+  const chave = `convite:${p.c}`;
+  const atual = await redis([["GET", chave], ["HEXISTS", `${chave}:membros`, dono], ["HLEN", `${chave}:membros`]]);
+  if (!atual || !atual[0]) return terminar({ erro: "Esse convite n\xE3o existe ou j\xE1 expirou." }, 404);
+  const { tipo } = JSON.parse(String(atual[0]));
+  if (!Number(atual[1]) && Number(atual[2]) >= LIMITE[tipo]) return terminar({ erro: tipo === "versus" ? "Esse duelo j\xE1 tem duas pessoas." : "Esse squad j\xE1 est\xE1 cheio." }, 409);
+  const stats = { ...p.stats, desesperadas: [], palavras: [], usuario: login };
+  const perfil = { usuario: login, nome: String(p.perfil.nome || login).slice(0, 80), avatar: `https://avatars.githubusercontent.com/${login}`, estrelas: typeof p.perfil.estrelas === "number" ? p.perfil.estrelas : null };
+  const ttl = await redis([["TTL", chave]]);
+  const resto = Math.max(60, Number(ttl?.[0]) || TRINTA_DIAS);
+  await redis([["HSET", `${chave}:membros`, dono, JSON.stringify({ stats, perfil, quando: Date.now() })], ["EXPIRE", `${chave}:membros`, resto]]);
+  return terminar({ ok: true, tipo });
+}
+export {
+  POST
+};

@@ -1,32 +1,26 @@
-// Sessão do login com o GitHub. O token fica só na aba (sessionStorage) e só viaja para api.github.com.
-
-const CHAVE = 'commitei:sessao';
+// Sessão do login com o GitHub. O token vive só na memória desta página: não vai para
+// localStorage, sessionStorage, cookie ou endereço. F5, fechar a aba ou terminar a análise apagam tudo,
+// e o token é invalidado no GitHub.
 
 export interface Sessao { token: string; usuario: string }
 
-export function lerSessao(): Sessao | null {
-  try {
-    const bruto = sessionStorage.getItem(CHAVE);
-    const s = bruto ? (JSON.parse(bruto) as Sessao) : null;
-    return s?.token && s.usuario ? s : null;
-  } catch { return null; }
-}
+let atual: Sessao | null = null;
 
-export function gravarSessao(s: Sessao): void {
-  try { sessionStorage.setItem(CHAVE, JSON.stringify(s)); } catch { /* sem armazenamento: vale só nesta página */ }
-}
+// Restos de versões antigas, que guardavam a sessão na aba.
+try { sessionStorage.removeItem('commitei:sessao'); } catch { /* sem armazenamento */ }
 
-export function sair(): void {
-  try { sessionStorage.removeItem(CHAVE); } catch { /* nada a limpar */ }
-}
+export function lerSessao(): Sessao | null { return atual; }
+export function gravarSessao(s: Sessao): void { atual = s; }
+export function sair(): void { atual = null; }
 
-// Lê o que o servidor deixou depois do login (#login_token=... ou #login_erro=...) e limpa o endereço.
-export function lerRetornoDoLogin(): { token?: string; erro?: string } | null {
+// Lê o que o servidor deixou depois do login (#login_token=... ou #login_erro=...) e limpa o endereço na hora.
+export function lerRetornoDoLogin(): { token?: string; erro?: string; convite?: string } | null {
   const hash = window.location.hash.replace(/^#/, '');
   if (!hash.includes('login_')) return null;
   const p = new URLSearchParams(hash);
   history.replaceState(null, '', window.location.pathname + window.location.search);
-  return { token: p.get('login_token') || undefined, erro: p.get('login_erro') || undefined };
+  const convite = p.get('convite') || '';
+  return { token: p.get('login_token') || undefined, erro: p.get('login_erro') || undefined, convite: /^[a-z0-9]{10}$/.test(convite) ? convite : undefined };
 }
 
 export async function descobrirUsuario(token: string): Promise<string | null> {
@@ -44,4 +38,14 @@ export async function invalidar(api: string, token: string): Promise<boolean> {
     const r = await fetch(`${api}/api/sair`, { method: 'POST', body: token, headers: { 'content-type': 'text/plain' }, keepalive: true });
     return r.ok;
   } catch { return false; }
+}
+
+// Ao recarregar, fechar ou sair da página com uma sessão aberta: invalida o token sem esperar resposta.
+export function invalidarAoSair(api: string): void {
+  window.addEventListener('pagehide', () => {
+    if (!atual || !api) return;
+    const token = atual.token;
+    atual = null;
+    try { navigator.sendBeacon(`${api}/api/sair`, new Blob([token], { type: 'text/plain' })); } catch { /* sem beacon */ }
+  });
 }

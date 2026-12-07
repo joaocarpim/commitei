@@ -10,7 +10,7 @@ import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
 import type { Cartao, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
-import { descobrirUsuario, gravarSessao, invalidar, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
+import { descobrirUsuario, gravarSessao, invalidar, invalidarAoSair, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
 import { Tocador, gerarWav } from './ui/som';
 import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
 import { criarHistoria, type ConteudoHistoria } from './ui/historia';
@@ -448,9 +448,22 @@ async function encerrarSessaoSegura(): Promise<void> {
   if (!token) return;
   sessao = null;
   sair();
-  try { Object.keys(sessionStorage).filter((k) => k.endsWith(':privado')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* nada a limpar */ }
+  memoriaPrivada.clear();
   mostrarSessao();
-  const confirmado = await invalidar(API, token);
+  let confirmado = false;
+  const pub = paraPublicar;
+  paraPublicar = null;
+  $('aviso-convite').hidden = true;
+  if (conviteAtivo && pub) {
+    // O servidor confere quem é, guarda só os números no convite e invalida o token no mesmo passo.
+    const r = await publicarNoConvite(conviteAtivo, token, pub);
+    confirmado = r.revogado;
+    $('aviso-convite').hidden = false;
+    $('aviso-convite').textContent = r.ok ? 'Seus números entraram no convite. Nomes de repositórios privados e mensagens de commit não foram enviados.' : (r.erro || 'Não consegui colocar seus números no convite.');
+    $('aviso-convite').classList.toggle('alerta', !r.ok);
+  } else {
+    confirmado = await invalidar(API, token);
+  }
   const caixa = $('aviso-seguranca') as HTMLDialogElement;
   $('aviso-invalidado').textContent = confirmado
     ? 'O GitHub confirmou: o acesso usado nesta análise já não vale mais.'
@@ -464,7 +477,13 @@ async function encerrarSessaoSegura(): Promise<void> {
 }
 
 function apresentar(a: Analise): void {
-  if (usouLogin) { void encerrarSessaoSegura().then(() => apresentar(a)); return; }
+  if (usouLogin) {
+    void encerrarSessaoSegura().then(() => {
+      if (conviteAtivo && a.tipo === 'perfil') { historia.fechar(); atual = a; void abrirPainelConvite(conviteAtivo, a); return; }
+      apresentar(a);
+    });
+    return;
+  }
   atual = a;
   trocarTrilha(a.trilha);
   $('rever').hidden = true;
@@ -499,14 +518,23 @@ let sessao: Sessao | null = lerSessao();
 let usouLogin = false; // a análise atual usou o token: ao terminar, sai da conta
 const CACHE = 'commitei:v2:';
 const ehMeu = (usuario: string): boolean => Boolean(sessao && sessao.usuario.toLowerCase() === usuario.toLowerCase());
-const chaveCache = (usuario: string): string => `${CACHE}${usuario.toLowerCase()}:${ANO}${ehMeu(usuario) ? ':privado' : ''}`;
+const chaveCache = (usuario: string): string => `${CACHE}${usuario.toLowerCase()}:${ANO}`;
+// Resultados com repositórios privados nunca vão para o armazenamento do navegador: ficam só na memória.
+const memoriaPrivada = new Map<string, Carregado>();
+// Números publicados em um convite (duelo ou squad com login), por usuário.
+const publicados = new Map<string, Carregado>();
+let conviteAtivo: string | null = null;
+let paraPublicar: { stats: Stats; perfil: Perfil } | null = null;
 function lerCache(usuario: string): Carregado | null {
+  if (ehMeu(usuario)) return memoriaPrivada.get(usuario.toLowerCase()) ?? null;
   try {
+    try { Object.keys(sessionStorage).filter((k) => k.endsWith(':privado')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* versões antigas */ }
     const bruto = sessionStorage.getItem(chaveCache(usuario));
     return bruto ? JSON.parse(bruto) : null;
   } catch { return null; }
 }
 function gravarCache(usuario: string, valor: Carregado): void {
+  if (ehMeu(usuario)) { memoriaPrivada.set(usuario.toLowerCase(), valor); return; }
   try { sessionStorage.setItem(chaveCache(usuario), JSON.stringify(valor)); }
   catch { /* sem espaço: segue sem cache */ }
 }
@@ -529,6 +557,11 @@ async function buscarNoServidor(usuario: string, sinal: AbortSignal, base: numbe
 }
 
 async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90): Promise<Carregado> {
+  const doConvite = publicados.get(usuario.toLowerCase());
+  if (doConvite) {
+    if (!doConvite.foto) doConvite.foto = await fotoComoDataUrl(`https://avatars.githubusercontent.com/${doConvite.perfil.usuario}?s=320`, sinal);
+    return doConvite;
+  }
   const cache = lerCache(usuario);
   if (cache) return cache;
   // Logado, a busca vai direto ao GitHub com a permissão da pessoa (o servidor só conhece dados públicos).
@@ -549,7 +582,13 @@ async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90)
     historia.carregando(titulo, 'Descobrindo as linguagens', base + faixa - 3);
     await cliente.linguagens(commits, repos, sinal);
   }
-  const stats = calcular(commits, { ano: ANO, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github', estrelas: perfil.estrelas });
+  const opcoes = { ano: ANO, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github' as const, estrelas: perfil.estrelas };
+  const stats = calcular(commits, opcoes);
+  if (meu && conviteAtivo) {
+    // Versão para o convite: mensagens de commits privados ficam de fora antes de qualquer cálculo.
+    const semPrivadas = commits.map((c) => (c.repo.startsWith('privado-') ? { ...c, msg: '' } : c));
+    paraPublicar = { stats: { ...calcular(semPrivadas, opcoes), desesperadas: [], palavras: [] }, perfil };
+  }
   const valor: Carregado = { stats, perfil, foto: await foto };
   gravarCache(usuario, valor);
   return valor;
@@ -587,18 +626,136 @@ function mostrarSessao(): void {
 }
 
 async function iniciarSessao(): Promise<void> {
+  invalidarAoSair(API);
   const retorno = lerRetornoDoLogin();
+  if (retorno?.convite) conviteAtivo = retorno.convite;
   if (retorno?.erro) {
     $('erro-perfil').textContent = retorno.erro === 'negado' ? 'Você cancelou o login. Dá para usar o commitei sem entrar.' : 'Não consegui concluir o login. Tente de novo.';
   } else if (retorno?.token) {
     const usuario = await descobrirUsuario(retorno.token);
-    if (usuario) { sessao = { token: retorno.token, usuario }; gravarSessao(sessao); }
-    else $('erro-perfil').textContent = 'O GitHub não confirmou o login. Tente de novo.';
+    if (usuario) {
+      sessao = { token: retorno.token, usuario };
+      gravarSessao(sessao);
+      // A análise começa na hora: o token vive só o tempo dela.
+      mostrarSessao();
+      void analisarPerfil(usuario);
+    } else {
+      $('erro-perfil').textContent = 'O GitHub não confirmou o login. Tente de novo.';
+      void invalidar(API, retorno.token);
+    }
   }
+  if (retorno?.erro && conviteAtivo) void abrirPainelConvite(conviteAtivo, null);
   mostrarSessao();
   $('entrar').addEventListener('click', () => { window.location.href = `${API}/api/login`; });
   $('sair').addEventListener('click', () => { const t = sessao?.token; sair(); sessao = null; mostrarSessao(); if (t) void invalidar(API, t); });
   $('aviso-ok').addEventListener('click', () => ($('aviso-seguranca') as HTMLDialogElement).close());
+  ligarConvites();
+  const pedido = new URLSearchParams(window.location.search).get('convite');
+  if (!retorno && pedido && /^[a-z0-9]{10}$/.test(pedido)) void abrirPainelConvite(pedido, null);
+}
+
+// ---------- Convites: duelo e squad com login ----------
+interface Convite { codigo: string; tipo: 'versus' | 'time'; membros: { stats: Stats; perfil: Perfil }[] }
+
+const linkDoConvite = (codigo: string): string => `${window.location.origin}${window.location.pathname}?convite=${codigo}`;
+
+async function publicarNoConvite(c: string, token: string, pub: { stats: Stats; perfil: Perfil }): Promise<{ ok: boolean; revogado: boolean; erro?: string }> {
+  try {
+    const r = await fetch(`${API}/api/publicar`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c, token, stats: pub.stats, perfil: pub.perfil }) });
+    const corpo = await r.json().catch(() => ({}));
+    return { ok: Boolean(corpo.ok), revogado: Boolean(corpo.revogado), erro: corpo.erro };
+  } catch {
+    return { ok: false, revogado: await invalidar(API, token), erro: 'Não consegui falar com o servidor do commitei.' };
+  }
+}
+
+async function lerConvite(codigo: string): Promise<Convite> {
+  const r = await fetch(`${API}/api/convite?c=${codigo}`);
+  const corpo = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(corpo.erro || 'Não consegui abrir esse convite.');
+  return corpo as Convite;
+}
+
+async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<void> {
+  const caixa = $('painel-convite') as HTMLDialogElement;
+  const lista = $('pc-membros');
+  $('pc-erro').textContent = '';
+  lista.innerHTML = '<li class="pc-vazio">Carregando…</li>';
+  ($('pc-meu') as HTMLButtonElement).hidden = !meu;
+  caixa.dataset.codigo = codigo;
+  if (!caixa.open) caixa.showModal();
+  const url = new URL(window.location.href);
+  url.search = `?convite=${codigo}`;
+  history.replaceState(null, '', url);
+  if (!API) { $('pc-erro').textContent = 'Este site ainda não está ligado ao servidor do commitei.'; return; }
+  try {
+    const c = await lerConvite(codigo);
+    const duelo = c.tipo === 'versus';
+    caixa.dataset.tipo = c.tipo;
+    $('pc-titulo').textContent = duelo ? 'Duelo com login' : 'Squad com login';
+    $('pc-texto').textContent = duelo
+      ? 'Duas pessoas entram com o GitHub, cada uma no próprio navegador, e o duelo usa os commits públicos e privados das duas.'
+      : 'Até cinco pessoas entram com o GitHub, cada uma no próprio navegador, e o pódio usa os commits públicos e privados de todo mundo.';
+    publicados.clear();
+    c.membros.forEach((m) => publicados.set(m.perfil.usuario.toLowerCase(), { stats: m.stats, perfil: m.perfil, foto: null }));
+    const limite = duelo ? 2 : 5;
+    lista.innerHTML = c.membros.length
+      ? c.membros.map((m) => `<li><img src="https://avatars.githubusercontent.com/${encodeURIComponent(m.perfil.usuario)}?s=80" alt="" width="40" height="40"><span><b>@${m.perfil.usuario.replace(/[<>&"]/g, '')}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits em ${ANO}</small></span></li>`).join('')
+      : '<li class="pc-vazio">Ninguém entrou ainda. Mande o link para o seu squad.</li>';
+    lista.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => { img.style.visibility = 'hidden'; }, { once: true }));
+    $('pc-vagas').textContent = `${c.membros.length} de ${limite} ${duelo ? 'no duelo' : 'no squad'}`;
+    const ver = $('pc-ver') as HTMLButtonElement;
+    ver.textContent = duelo ? 'Ver o duelo' : 'Montar o pódio';
+    ver.disabled = c.membros.length < 2;
+    ($('pc-entrar') as HTMLButtonElement).hidden = c.membros.length >= limite || Boolean(meu);
+  } catch (e) {
+    lista.innerHTML = '';
+    $('pc-erro').textContent = (e as Error).message;
+  }
+}
+
+function ligarConvites(): void {
+  const caixa = $('painel-convite') as HTMLDialogElement;
+  document.querySelectorAll<HTMLElement>('.convite-caixa').forEach((el) => { el.hidden = !API; });
+  document.querySelectorAll<HTMLButtonElement>('[data-convite]').forEach((botao) => {
+    botao.addEventListener('click', async () => {
+      const alvo = botao.closest('.convite-caixa')!;
+      const erro = alvo.querySelector<HTMLElement>('.erro-campo')!;
+      erro.textContent = '';
+      botao.disabled = true;
+      try {
+        const r = await fetch(`${API}/api/convite`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: botao.dataset.convite });
+        const corpo = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(corpo.erro || 'Não consegui criar o convite.');
+        const campo = alvo.querySelector<HTMLInputElement>('input')!;
+        campo.value = linkDoConvite(corpo.codigo);
+        alvo.querySelector<HTMLElement>('.convite-link')!.hidden = false;
+        alvo.querySelector<HTMLElement>('.convite-link')!.dataset.codigo = corpo.codigo;
+      } catch (e) {
+        erro.textContent = (e as Error).message;
+      } finally {
+        botao.disabled = false;
+      }
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-copiar-convite]').forEach((b) => b.addEventListener('click', () => {
+    const campo = b.closest('.convite-link')!.querySelector<HTMLInputElement>('input')!;
+    void copiar(campo.value, 'Link do convite copiado.');
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-abrir-convite]').forEach((b) => b.addEventListener('click', () => {
+    const codigo = b.closest<HTMLElement>('.convite-link')!.dataset.codigo;
+    if (codigo) void abrirPainelConvite(codigo, null);
+  }));
+  $('pc-entrar').addEventListener('click', () => { window.location.href = `${API}/api/login?convite=${caixa.dataset.codigo}`; });
+  $('pc-copiar').addEventListener('click', () => { if (caixa.dataset.codigo) void copiar(linkDoConvite(caixa.dataset.codigo), 'Link do convite copiado.'); });
+  $('pc-fechar').addEventListener('click', () => caixa.close());
+  $('pc-meu').addEventListener('click', () => { if (atual) { caixa.close(); trocarTrilha(atual.trilha); historia.abrir(conteudoDe(atual)); } });
+  $('pc-ver').addEventListener('click', () => {
+    const nomes = [...publicados.values()].map((c) => c.perfil.usuario);
+    caixa.close();
+    if (caixa.dataset.tipo === 'versus') void analisarVersus(nomes[0], nomes[1]);
+    else void analisarTime(nomes);
+  });
 }
 void iniciarSessao();
 

@@ -113,7 +113,8 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 - **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
 - **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
 - **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
-- **Login opcional com o GitHub:** inclui os seus repositórios privados e de organizações na conta. O login vale para uma análise só: quando ela termina, o site pede ao GitHub para invalidar o token, sai da conta e mostra um aviso explicando o motivo. O token nunca fica guardado no servidor. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
+- **Login opcional com o GitHub:** inclui os seus repositórios privados e de organizações na conta. O token vive só na memória da página (nada em localStorage, sessionStorage, cookie ou endereço) e só vale para uma análise: ao terminar, ao dar F5 ou ao fechar a aba, o site pede ao GitHub para invalidá-lo e mostra um aviso explicando o motivo. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
+- **Duelo e squad com login:** o botão **Gerar link de convite com login** cria um link. Cada pessoa abre no próprio navegador, entra com o GitHub, e só os números do ano (sem nomes de repositórios privados e sem mensagens de commit) entram no convite. O servidor confere que os números são mesmo daquela conta e invalida o token no mesmo passo. Os convites expiram em 30 dias e precisam do Redis.
 
 ### Como ligar
 

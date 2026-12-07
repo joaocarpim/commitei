@@ -38,7 +38,7 @@ const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
 export const temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
 
-async function redis<T = unknown>(comandos: (string | number)[][]): Promise<T[] | null> {
+export async function redis<T = unknown>(comandos: (string | number)[][]): Promise<T[] | null> {
   if (!temRedis) return null;
   try {
     const r = await fetch(`${REDIS_URL}/pipeline`, {
@@ -131,3 +131,29 @@ export function erroGithub(e: unknown): Response {
   if (e instanceof ErroGithub) return json({ erro: e.message, tipo: e.tipo }, e.tipo === 'nao-encontrado' ? 404 : 503);
   return json({ erro: 'Falha ao falar com o GitHub.' }, 500);
 }
+
+// ---------- Login: invalidar o token de uma pessoa ----------
+export async function revogar(token: string): Promise<boolean> {
+  const id = process.env.GITHUB_CLIENT_ID;
+  const segredo = process.env.GITHUB_CLIENT_SECRET;
+  if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
+  try {
+    const r = await fetch(`https://api.github.com/applications/${id}/token`, {
+      method: 'DELETE',
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Basic ${btoa(`${id}:${segredo}`)}`,
+        'content-type': 'application/json',
+        'user-agent': 'commitei',
+      },
+      body: JSON.stringify({ access_token: token }),
+    });
+    // 204: invalidado. 404: já não valia. Os dois deixam a pessoa segura.
+    return r.status === 204 || r.status === 404;
+  } catch {
+    return false;
+  }
+}
+
+export const CODIGO_CONVITE = /^[a-z0-9]{10}$/;
+export const TRINTA_DIAS = 30 * 24 * 3600;

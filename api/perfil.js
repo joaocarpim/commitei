@@ -616,6 +616,7 @@ function erroGithub(e) {
   if (e instanceof ErroGithub) return json({ erro: e.message, tipo: e.tipo }, e.tipo === "nao-encontrado" ? 404 : 503);
   return json({ erro: "Falha ao falar com o GitHub." }, 500);
 }
+var TRINTA_DIAS = 30 * 24 * 3600;
 
 // servidor/perfil.ts
 async function GET(req) {

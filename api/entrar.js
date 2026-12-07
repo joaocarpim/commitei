@@ -9,26 +9,26 @@ var REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_UR
 var REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
 var temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
 var SEIS_HORAS = 6 * 3600 * 1e3;
+var TRINTA_DIAS = 30 * 24 * 3600;
 
 // servidor/entrar.ts
-function voltar(parametros) {
+function voltar(parametros, convite = "") {
+  if (convite) parametros.convite = convite;
   const fragmento = new URLSearchParams(parametros).toString();
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: `${SITE}#${fragmento}`,
-      "cache-control": "no-store",
-      "set-cookie": "commitei_estado=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0"
-    }
-  });
+  const h = new Headers({ location: `${SITE}#${fragmento}`, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+  h.append("set-cookie", "commitei_estado=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0");
+  h.append("set-cookie", "commitei_convite=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0");
+  return new Response(null, { status: 302, headers: h });
 }
 async function GET(req) {
   const url = new URL(req.url);
-  const cookie = /(?:^|;\s*)commitei_estado=([^;]+)/.exec(req.headers.get("cookie") || "")?.[1];
+  const cookies = req.headers.get("cookie") || "";
+  const cookie = /(?:^|;\s*)commitei_estado=([^;]+)/.exec(cookies)?.[1];
+  const convite = /(?:^|;\s*)commitei_convite=([a-z0-9]{10})(?:;|$)/.exec(cookies)?.[1] || "";
   const estado = url.searchParams.get("state");
   const codigo = url.searchParams.get("code");
-  if (url.searchParams.get("error") === "access_denied") return voltar({ login_erro: "negado" });
-  if (!cookie || !estado || cookie !== estado || !codigo) return voltar({ login_erro: "invalido" });
+  if (url.searchParams.get("error") === "access_denied") return voltar({ login_erro: "negado" }, convite);
+  if (!cookie || !estado || cookie !== estado || !codigo) return voltar({ login_erro: "invalido" }, convite);
   try {
     const r = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
@@ -40,10 +40,10 @@ async function GET(req) {
       })
     });
     const dados = await r.json();
-    if (!dados.access_token) return voltar({ login_erro: "recusado" });
-    return voltar({ login_token: dados.access_token });
+    if (!dados.access_token) return voltar({ login_erro: "recusado" }, convite);
+    return voltar({ login_token: dados.access_token }, convite);
   } catch {
-    return voltar({ login_erro: "rede" });
+    return voltar({ login_erro: "rede" }, convite);
   }
 }
 export {

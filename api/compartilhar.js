@@ -659,6 +659,7 @@ async function obterPerfil(usuario, ano) {
   await redis([["SET", chave, JSON.stringify(valor), "EX", 21600]]);
   return valor;
 }
+var TRINTA_DIAS = 30 * 24 * 3600;
 
 // servidor/compartilhar.ts
 async function GET(req) {
