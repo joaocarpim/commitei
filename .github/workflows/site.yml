@@ -18,6 +18,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check COMMITEI_API_URL
+        env:
+          URL_API: ${{ vars.COMMITEI_API_URL }}
+        run: |
+          # Never print the value: if a token was pasted here by mistake, it must not reach the logs or the bundle.
+          if [ -n "$URL_API" ] && ! printf '%s' "$URL_API" | grep -Eq '^https://[a-z0-9.-]+(\.vercel\.app|\.[a-z]{2,})/?$'; then
+            echo "::error::COMMITEI_API_URL must be just the server address, like https://commitei.vercel.app. Fix it in Settings > Secrets and variables > Actions > Variables."
+            exit 1
+          fi
       - run: npm run build
         env:
           # Endereço do servidor na Vercel (Settings > Secrets and variables > Actions > Variables).

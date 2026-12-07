@@ -45,7 +45,10 @@ function avisar(texto: string): void {
 
 // ---------- Exemplo ----------
 // Servidor na Vercel: endereço configurado no build, ou o próprio domínio quando o site roda lá.
-const API = String(import.meta.env.VITE_API_URL || (location.hostname.endsWith('.vercel.app') ? location.origin : '')).replace(/\/$/, '');
+const API = (() => {
+  const bruto = String(import.meta.env.VITE_API_URL || (location.hostname.endsWith('.vercel.app') ? location.origin : '')).replace(/\/$/, '');
+  return /^https?:\/\/[\w.-]+(:\d+)?$/.test(bruto) ? bruto : '';
+})();
 
 const statsExemplo = calcular(commitsDeDemonstracao(ANO), { ano: ANO, nome: 'Ana', usuario: 'ana', fonte: 'demo', estrelas: 48 });
 const cartoesExemplo = renderCartoes(statsExemplo);
