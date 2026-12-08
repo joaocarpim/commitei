@@ -30,26 +30,58 @@ var TRINTA_DIAS = 30 * 24 * 3600;
 // servidor/convite.ts
 var cors = { "access-control-allow-origin": "*", "cache-control": "no-store", "content-type": "application/json; charset=utf-8" };
 var resposta = (corpo, status = 200) => new Response(JSON.stringify(corpo), { status, headers: cors });
-function novoCodigo() {
+function aleatorio(tamanho) {
   const letras = "abcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return [...bytes].map((b) => letras[b % letras.length]).join("");
+  return [...crypto.getRandomValues(new Uint8Array(tamanho))].map((b) => letras[b % letras.length]).join("");
+}
+async function hash(texto) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function iguais(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
 }
 async function POST(req) {
   if (!temRedis) return resposta({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
-  const tipo = (await req.text()).trim();
-  if (tipo !== "versus" && tipo !== "time") return resposta({ erro: "Tipo inv\xE1lido." }, 400);
-  const codigo = novoCodigo();
-  const r = await redis([["SET", `convite:${codigo}`, JSON.stringify({ tipo, criado: Date.now() }), "EX", TRINTA_DIAS, "NX"]]);
-  if (!r || r[0] !== "OK") return resposta({ erro: "N\xE3o consegui criar o convite. Tente de novo." }, 503);
-  return resposta({ codigo, tipo });
+  const corpo = (await req.text()).trim();
+  if (corpo === "versus" || corpo === "time") {
+    const codigo = aleatorio(10);
+    const chave = aleatorio(32);
+    const dados = { tipo: corpo, criado: Date.now(), dono: await hash(chave) };
+    const r = await redis([["SET", `convite:${codigo}`, JSON.stringify(dados), "EX", TRINTA_DIAS, "NX"]]);
+    if (!r || r[0] !== "OK") return resposta({ erro: "N\xE3o consegui criar o convite. Tente de novo." }, 503);
+    return resposta({ codigo, tipo: corpo, chave });
+  }
+  let p;
+  try {
+    p = JSON.parse(corpo);
+  } catch {
+    return resposta({ erro: "Pedido inv\xE1lido." }, 400);
+  }
+  if (!p.c || !CODIGO_CONVITE.test(p.c) || typeof p.chave !== "string") return resposta({ erro: "Pedido inv\xE1lido." }, 400);
+  const atual = await redis([["GET", `convite:${p.c}`]]);
+  if (!atual || !atual[0]) return resposta({ erro: "Esse convite n\xE3o existe ou j\xE1 expirou." }, 404);
+  const { dono } = JSON.parse(atual[0]);
+  if (!dono || !iguais(dono, await hash(p.chave))) return resposta({ erro: "S\xF3 quem criou o convite pode fazer isso." }, 403);
+  if (p.acao === "fechar") {
+    await redis([["DEL", `convite:${p.c}`, `convite:${p.c}:membros`]]);
+    return resposta({ ok: true });
+  }
+  if (p.acao === "remover" && typeof p.usuario === "string" && /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(p.usuario)) {
+    await redis([["HDEL", `convite:${p.c}:membros`, p.usuario.toLowerCase()]]);
+    return resposta({ ok: true });
+  }
+  return resposta({ erro: "Pedido inv\xE1lido." }, 400);
 }
 async function GET(req) {
   if (!temRedis) return resposta({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
   const codigo = new URL(req.url).searchParams.get("c") || "";
   if (!CODIGO_CONVITE.test(codigo)) return resposta({ erro: "Convite inv\xE1lido." }, 400);
   const r = await redis([["GET", `convite:${codigo}`], ["HVALS", `convite:${codigo}:membros`]]);
-  if (!r || !r[0]) return resposta({ erro: "Esse convite n\xE3o existe ou j\xE1 expirou." }, 404);
+  if (!r || !r[0]) return resposta({ erro: "Esse convite n\xE3o existe ou foi fechado." }, 404);
   const { tipo } = JSON.parse(r[0]);
   const membros = (r[1] || []).map((m) => JSON.parse(m));
   return resposta({ codigo, tipo, membros });

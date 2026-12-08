@@ -583,12 +583,11 @@ async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90)
     await cliente.linguagens(commits, repos, sinal);
   }
   const opcoes = { ano: ANO, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github' as const, estrelas: perfil.estrelas };
-  const stats = calcular(commits, opcoes);
-  if (meu && conviteAtivo) {
-    // Versão para o convite: mensagens de commits privados ficam de fora antes de qualquer cálculo.
-    const semPrivadas = commits.map((c) => (c.repo.startsWith('privado-') ? { ...c, msg: '' } : c));
-    paraPublicar = { stats: { ...calcular(semPrivadas, opcoes), desesperadas: [], palavras: [] }, perfil };
-  }
+  // O texto de commits privados nunca entra em cartão nenhum: eles contam só nos números
+  // (total, horários, dias, sequência, linguagens). Assim um vídeo postado não leva mensagem da empresa.
+  const visiveis = commits.map((c) => (c.repo.startsWith('privado-') ? { ...c, msg: '' } : c));
+  const stats = calcular(visiveis, opcoes);
+  if (meu && conviteAtivo) paraPublicar = { stats: { ...stats, desesperadas: [], palavras: [] }, perfil };
   const valor: Carregado = { stats, perfil, foto: await foto };
   gravarCache(usuario, valor);
   return valor;
@@ -670,6 +669,24 @@ async function iniciarSessao(): Promise<void> {
 // ---------- Convites: duelo e squad com login ----------
 interface Convite { codigo: string; tipo: 'versus' | 'time'; membros: { stats: Stats; perfil: Perfil }[] }
 
+// Chave de dono do convite: não é credencial do GitHub, só permite remover gente e fechar o convite.
+const CHAVES = 'commitei:convites';
+function chaveDoDono(codigo: string): string | null {
+  try { return (JSON.parse(localStorage.getItem(CHAVES) || '{}') as Record<string, string>)[codigo] ?? null; } catch { return null; }
+}
+function guardarChave(codigo: string, chave: string | null): void {
+  try {
+    const todas = JSON.parse(localStorage.getItem(CHAVES) || '{}') as Record<string, string>;
+    if (chave) todas[codigo] = chave; else delete todas[codigo];
+    localStorage.setItem(CHAVES, JSON.stringify(todas));
+  } catch { /* sem armazenamento: o convite funciona, só não dá para gerenciar depois */ }
+}
+async function gerenciar(codigo: string, acao: 'remover' | 'fechar', usuario?: string): Promise<void> {
+  const r = await fetch(`${API}/api/convite`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ acao, c: codigo, chave: chaveDoDono(codigo), usuario }) });
+  const corpo = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(corpo.erro || 'Não consegui fazer isso agora.');
+}
+
 const linkDoConvite = (codigo: string): string => `${window.location.origin}${window.location.pathname}?convite=${codigo}`;
 
 async function publicarNoConvite(c: string, token: string, pub: { stats: Stats; perfil: Perfil }): Promise<{ ok: boolean; revogado: boolean; erro?: string }> {
@@ -695,6 +712,7 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
   $('pc-erro').textContent = '';
   lista.innerHTML = '<li class="pc-vazio">Carregando…</li>';
   ($('pc-meu') as HTMLButtonElement).hidden = !meu;
+  ['pc-ver', 'pc-copiar'].forEach((id) => { ($(id) as HTMLButtonElement).hidden = false; });
   caixa.dataset.codigo = codigo;
   if (!caixa.open) caixa.showModal();
   const url = new URL(window.location.href);
@@ -712,8 +730,14 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
     publicados.clear();
     c.membros.forEach((m) => publicados.set(m.perfil.usuario.toLowerCase(), { stats: m.stats, perfil: m.perfil, foto: null }));
     const limite = duelo ? 2 : 5;
+    const souDono = Boolean(chaveDoDono(codigo));
+    ($('pc-fechar-convite') as HTMLButtonElement).hidden = !souDono;
     lista.innerHTML = c.membros.length
-      ? c.membros.map((m) => `<li><img src="https://avatars.githubusercontent.com/${encodeURIComponent(m.perfil.usuario)}?s=80" alt="" width="40" height="40"><span><b>@${m.perfil.usuario.replace(/[<>&"]/g, '')}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits em ${ANO}</small></span></li>`).join('')
+      ? c.membros.map((m) => {
+          const u = m.perfil.usuario.replace(/[^\w-]/g, '');
+          const remover = souDono ? `<button type="button" class="pc-remover" data-remover="${u}" aria-label="Remover @${u} do convite">Remover</button>` : '';
+          return `<li><img src="https://avatars.githubusercontent.com/${u}?s=80" alt="" width="40" height="40"><span><b>@${u}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits em ${ANO}</small></span>${remover}</li>`;
+        }).join('')
       : '<li class="pc-vazio">Ninguém entrou ainda. Mande o link para o seu squad.</li>';
     lista.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => { img.style.visibility = 'hidden'; }, { once: true }));
     $('pc-vagas').textContent = `${c.membros.length} de ${limite} ${duelo ? 'no duelo' : 'no squad'}`;
@@ -742,6 +766,7 @@ function ligarConvites(): void {
         if (!r.ok) throw new Error(corpo.erro || 'Não consegui criar o convite.');
         const campo = alvo.querySelector<HTMLInputElement>('input')!;
         campo.value = linkDoConvite(corpo.codigo);
+        if (corpo.chave) guardarChave(corpo.codigo, corpo.chave);
         alvo.querySelector<HTMLElement>('.convite-link')!.hidden = false;
         alvo.querySelector<HTMLElement>('.convite-link')!.dataset.codigo = corpo.codigo;
       } catch (e) {
@@ -762,6 +787,31 @@ function ligarConvites(): void {
   $('pc-entrar').addEventListener('click', () => { window.location.href = `${API}/api/login?convite=${caixa.dataset.codigo}`; });
   $('pc-copiar').addEventListener('click', () => { if (caixa.dataset.codigo) void copiar(linkDoConvite(caixa.dataset.codigo), 'Link do convite copiado.'); });
   $('pc-fechar').addEventListener('click', () => caixa.close());
+  $('pc-membros').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-remover]');
+    const codigo = caixa.dataset.codigo;
+    if (!b || !codigo) return;
+    b.disabled = true;
+    try { await gerenciar(codigo, 'remover', b.dataset.remover); await abrirPainelConvite(codigo, null); }
+    catch (err) { $('pc-erro').textContent = (err as Error).message; b.disabled = false; }
+  });
+  $('pc-fechar-convite').addEventListener('click', async () => {
+    const codigo = caixa.dataset.codigo;
+    const b = $('pc-fechar-convite') as HTMLButtonElement;
+    if (!codigo) return;
+    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Toque de novo para apagar o convite e os números'; return; }
+    b.disabled = true;
+    try {
+      await gerenciar(codigo, 'fechar');
+      guardarChave(codigo, null);
+      publicados.clear();
+      $('pc-membros').innerHTML = '<li class="pc-vazio">Convite fechado. Os números de todo mundo foram apagados e o link não funciona mais.</li>';
+      ['pc-entrar', 'pc-ver', 'pc-copiar', 'pc-fechar-convite'].forEach((id) => { ($(id) as HTMLButtonElement).hidden = true; });
+      $('pc-vagas').textContent = '';
+      history.replaceState(null, '', window.location.pathname);
+    } catch (err) { $('pc-erro').textContent = (err as Error).message; }
+    finally { b.disabled = false; b.dataset.confirmar = ''; b.textContent = 'Fechar o convite'; }
+  });
   $('pc-meu').addEventListener('click', () => { if (atual) { caixa.close(); trocarTrilha(atual.trilha); historia.abrir(conteudoDe(atual)); } });
   $('pc-ver').addEventListener('click', () => {
     const nomes = [...publicados.values()].map((c) => c.perfil.usuario);
