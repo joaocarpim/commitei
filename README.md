@@ -113,7 +113,7 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 - **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
 - **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
 - **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
-- **Login opcional com o GitHub:** inclui os seus repositórios privados e de organizações na conta. O token vive só na memória da página (nada em localStorage, sessionStorage, cookie ou endereço) e só vale para uma análise: ao terminar, ao dar F5 ou ao fechar a aba, o site pede ao GitHub para invalidá-lo e mostra um aviso explicando o motivo. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
+- **Login opcional com o GitHub:** inclui os repositórios privados que você escolher no GitHub, com permissão só de leitura (GitHub App). O token vive só na memória da página (nada em localStorage, sessionStorage, cookie ou endereço) e só vale para uma análise: ao terminar, ao dar F5 ou ao fechar a aba, o site pede ao GitHub para invalidá-lo e mostra um aviso explicando o motivo. Repositórios privados aparecem nos cartões como `privado-1`, sem o nome real.
 - **Duelo e squad com login:** o botão **Gerar link de convite com login** cria um link. Cada pessoa abre no próprio navegador, entra com o GitHub, e só os números do ano (sem nomes de repositórios privados e sem mensagens de commit) entram no convite. O servidor confere que os números são mesmo daquela conta e invalida o token no mesmo passo. Os convites expiram em 30 dias e precisam do Redis.
 
 ### Como ligar
@@ -123,7 +123,15 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 3. Opcional, para o cartão da comunidade: em **Storage**, conecte um banco **Upstash for Redis** (plano grátis) ao projeto. As variáveis são criadas sozinhas.
 4. No GitHub, em **Settings → Secrets and variables → Actions → Variables**, crie `COMMITEI_API_URL` com o endereço do projeto na Vercel (por exemplo, `https://commitei.vercel.app`) e rode o workflow **site** de novo.
 
-5. Opcional, para o login com o GitHub: em **Settings → Developer settings → OAuth Apps → New OAuth App**, use como *Homepage URL* o endereço do site e como *Authorization callback URL* `https://SEU-PROJETO.vercel.app/api/entrar`. Depois, na Vercel, crie `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` (o secret fica só lá) e `COMMITEI_SITE_URL` com o endereço do site. Organizações com restrição de apps precisam aprovar o app em **Settings → Third-party access**.
+5. Opcional, para o login com o GitHub (só leitura): em **Settings → Developer settings → GitHub Apps → New GitHub App**:
+   - *GitHub App name*: `commitei` (ou outro nome livre); *Homepage URL*: o endereço do site.
+   - *Callback URL*: `https://SEU-PROJETO.vercel.app/api/entrar`. Marque **Expire user authorization tokens** e **Request user authorization (OAuth) during installation**.
+   - *Webhook*: desmarque **Active**.
+   - *Permissions → Repository permissions*: **Contents: Read-only** (Metadata fica Read-only sozinho). Nada em Organization ou Account permissions.
+   - *Where can this GitHub App be installed?*: **Any account**.
+   - Depois de criar, copie o **Client ID**, gere um **client secret** e anote o nome do app na URL (`github.com/apps/NOME`). Na Vercel, crie `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `GITHUB_APP_SLUG` (o NOME).
+
+   Cada pessoa escolhe no GitHub quais repositórios o commitei pode ler, e repositórios de organizações podem precisar da aprovação de um administrador.
 
 A Vercel publica de novo a cada push na `main`. O código do servidor fica em `servidor/` e é empacotado em `api/` com `npm run api`.
 

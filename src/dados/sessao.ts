@@ -49,3 +49,21 @@ export function invalidarAoSair(api: string): void {
     try { navigator.sendBeacon(`${api}/api/sair`, new Blob([token], { type: 'text/plain' })); } catch { /* sem beacon */ }
   });
 }
+
+// Quantos repositórios o app pode ler com este token (onde a pessoa instalou o commitei).
+// 0 quer dizer que ainda falta escolher os repositórios. null: não deu para saber.
+export async function repositoriosLiberados(token: string): Promise<number | null> {
+  try {
+    const h = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` };
+    const r = await fetch('https://api.github.com/user/installations?per_page=100', { headers: h });
+    if (!r.ok) return null;
+    const { installations = [] } = (await r.json()) as { installations?: { id: number }[] };
+    if (!installations.length) return 0;
+    let total = 0;
+    for (const inst of installations.slice(0, 10)) {
+      const rr = await fetch(`https://api.github.com/user/installations/${inst.id}/repositories?per_page=1`, { headers: h });
+      if (rr.ok) total += ((await rr.json()) as { total_count?: number }).total_count || 0;
+    }
+    return total;
+  } catch { return null; }
+}

@@ -55,7 +55,7 @@
       </div>
       <div class="login-caixa">
         <button type="button" class="botao-login" id="entrar" hidden>Entrar com o GitHub para incluir repositórios privados</button>
-        <p class="login-nota" id="entrar-nota">Opcional e vale para uma análise só. O acesso fica nesta aba, fala só com o GitHub e é invalidado quando a análise termina. Repositórios privados aparecem como "privado-1", sem o nome real.</p>
+        <p class="login-nota" id="entrar-nota">Opcional. O commitei só consegue <b>ler</b> os repositórios que você escolher no GitHub, nunca alterar nada. O acesso vale para uma análise só e é invalidado quando ela termina. Repositórios privados aparecem como "privado-1", sem o nome real.</p>
         <p class="login-sessao" id="sessao" hidden>Entrou como <b id="sessao-nome"></b>. Seus repositórios privados entram na próxima análise, e depois dela o commitei sai da conta sozinho. <button type="button" class="link" id="sair">Sair agora</button></p>
       </div>
       <ul class="confianca">
@@ -302,10 +302,10 @@
   <p id="aviso-invalidado"></p>
   <p id="aviso-convite" hidden></p>
   <h3>Por que isso acontece</h3>
-  <p>O login do GitHub dá ao commitei mais permissão do que ele usa: leitura e escrita nos seus repositórios privados, inclusive de organizações. Deixar esse acesso aberto depois da análise só aumentaria o risco se alguém usasse esta aba ou o navegador.</p>
+  <p>O acesso que você deu é só de leitura e só nos repositórios que você escolheu. Mesmo assim, ele já cumpriu o papel: deixá-lo aberto depois da análise só daria a chance de alguém usar esta aba ou o navegador para ler o seu código.</p>
   <h3>O que ficou</h3>
   <p>Só o resultado na tela, com os repositórios privados como "privado-1". Nada foi guardado no servidor. Recarregar ou fechar a página também apaga tudo. Para analisar de novo com os privados, é só entrar outra vez.</p>
-  <p class="aviso-link">Para tirar a autorização do commitei de vez: <a href="https://github.com/settings/applications" target="_blank" rel="noopener">github.com/settings/applications</a></p>
+  <p class="aviso-link">Para tirar o acesso do commitei de vez: <a href="https://github.com/settings/installations" target="_blank" rel="noopener">github.com/settings/installations</a></p>
   <button type="button" class="botao grande" id="aviso-ok">Ver meu resultado</button>
 </dialog>
 <dialog class="aviso-seguranca painel-convite" id="painel-convite" aria-labelledby="pc-titulo">
@@ -322,6 +322,19 @@
     <button type="button" class="link" id="pc-fechar">Fechar</button>
   </div>
   <p class="login-nota">Entrar vale para uma análise só. Depois dela, o commitei invalida o acesso no GitHub e não guarda nada além dos números do ano. Nomes de repositórios privados e mensagens de commit não saem do seu navegador.</p>
+</dialog>
+<dialog class="aviso-seguranca" id="escolher-repos" aria-labelledby="er-titulo">
+  <div class="aviso-escudo" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="currentColor"/><path d="M24 16v10M24 32v1" fill="none" stroke="#14123a" stroke-width="4" stroke-linecap="round"/></svg></div>
+  <h2 id="er-titulo">Falta escolher os repositórios</h2>
+  <p>Você entrou, mas ainda não liberou nenhum repositório para o commitei ler. Por segurança, o acesso que acabou de ser criado já foi invalidado.</p>
+  <h3>O que acontece agora</h3>
+  <p>O GitHub abre uma tela para você instalar o commitei e escolher entre todos os repositórios ou só alguns. A permissão é só de leitura: o commitei não consegue criar, apagar ou alterar nada.</p>
+  <p>Em repositórios de organizações, um administrador pode precisar aprovar.</p>
+  <p class="aviso-link">Para tirar o acesso depois: <a href="https://github.com/settings/installations" target="_blank" rel="noopener">github.com/settings/installations</a></p>
+  <div class="pc-acoes">
+    <button type="button" class="botao grande" id="er-ir">Escolher os repositórios no GitHub</button>
+    <button type="button" class="link" id="er-fechar">Agora não</button>
+  </div>
 </dialog>
 </body>
 </html>

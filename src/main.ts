@@ -10,7 +10,7 @@ import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
 import type { Cartao, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
-import { descobrirUsuario, gravarSessao, invalidar, invalidarAoSair, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
+import { descobrirUsuario, gravarSessao, invalidar, invalidarAoSair, lerRetornoDoLogin, lerSessao, repositoriosLiberados, sair, type Sessao } from './dados/sessao';
 import { Tocador, gerarWav } from './ui/som';
 import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
 import { criarHistoria, type ConteudoHistoria } from './ui/historia';
@@ -625,6 +625,12 @@ function mostrarSessao(): void {
   }
 }
 
+function pedirInstalacao(): void {
+  const caixa = $('escolher-repos') as HTMLDialogElement;
+  caixa.showModal();
+  $('er-ir').focus();
+}
+
 async function iniciarSessao(): Promise<void> {
   invalidarAoSair(API);
   const retorno = lerRetornoDoLogin();
@@ -633,7 +639,12 @@ async function iniciarSessao(): Promise<void> {
     $('erro-perfil').textContent = retorno.erro === 'negado' ? 'Você cancelou o login. Dá para usar o commitei sem entrar.' : 'Não consegui concluir o login. Tente de novo.';
   } else if (retorno?.token) {
     const usuario = await descobrirUsuario(retorno.token);
-    if (usuario) {
+    const liberados = usuario ? await repositoriosLiberados(retorno.token) : null;
+    if (usuario && liberados === 0) {
+      // Entrou, mas ainda não escolheu nenhum repositório para o app ler: invalida e manda escolher.
+      void invalidar(API, retorno.token);
+      pedirInstalacao();
+    } else if (usuario) {
       sessao = { token: retorno.token, usuario };
       gravarSessao(sessao);
       // A análise começa na hora: o token vive só o tempo dela.
@@ -649,6 +660,8 @@ async function iniciarSessao(): Promise<void> {
   $('entrar').addEventListener('click', () => { window.location.href = `${API}/api/login`; });
   $('sair').addEventListener('click', () => { const t = sessao?.token; sair(); sessao = null; mostrarSessao(); if (t) void invalidar(API, t); });
   $('aviso-ok').addEventListener('click', () => ($('aviso-seguranca') as HTMLDialogElement).close());
+  $('er-ir').addEventListener('click', () => { window.location.href = `${API}/api/login?instalar=1${conviteAtivo ? `&convite=${conviteAtivo}` : ''}`; });
+  $('er-fechar').addEventListener('click', () => ($('escolher-repos') as HTMLDialogElement).close());
   ligarConvites();
   const pedido = new URLSearchParams(window.location.search).get('convite');
   if (!retorno && pedido && /^[a-z0-9]{10}$/.test(pedido)) void abrirPainelConvite(pedido, null);

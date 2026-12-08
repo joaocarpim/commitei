@@ -515,3 +515,4 @@ body.travado .progresso-rolagem { display: none; }
 .pc-acoes .botao[hidden], .pc-acoes .botao-login[hidden] { display: none; }
 .pc-acoes .botao:disabled { opacity: 0.45; cursor: not-allowed; }
 .pc-acoes .link { justify-self: center; }
+.aviso-seguranca .botao { white-space: normal; text-wrap: balance; max-width: 100%; box-sizing: border-box; }
