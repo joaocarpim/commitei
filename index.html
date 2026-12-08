@@ -313,6 +313,12 @@
   <p id="pc-texto"></p>
   <p class="pc-vagas" id="pc-vagas"></p>
   <ul class="pc-membros" id="pc-membros"></ul>
+  <fieldset class="pc-datas" id="pc-datas" hidden>
+    <legend>Cada pessoa entrou num dia diferente. Comparar:</legend>
+    <label><input type="radio" name="pc-modo" id="pc-modo-igual" checked> <span id="pc-data-igual">Todos até a mesma data</span></label>
+    <label><input type="radio" name="pc-modo" id="pc-modo-recente"> <span>Cada um até a própria data</span></label>
+  </fieldset>
+  <p class="login-nota" id="pc-dica-atualizar" hidden>Para atualizar os números, a pessoa abre este mesmo link e entra de novo.</p>
   <p class="erro-campo" id="pc-erro" role="alert"></p>
   <div class="pc-acoes">
     <button type="button" class="botao grande" id="pc-entrar">Entrar com o GitHub e participar</button>

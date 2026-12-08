@@ -8,7 +8,7 @@ import { cartoesDoPerfil } from './core/extras';
 import { conquistas } from './core/conquistas';
 import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
-import type { Cartao, Comunidade, Stats } from './core/tipos';
+import type { Cartao, Commit, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
 import { descobrirUsuario, gravarSessao, invalidar, invalidarAoSair, lerRetornoDoLogin, lerSessao, repositoriosLiberados, sair, type Sessao } from './dados/sessao';
 import { Tocador, gerarWav } from './ui/som';
@@ -524,7 +524,7 @@ const memoriaPrivada = new Map<string, Carregado>();
 // Números publicados em um convite (duelo ou squad com login), por usuário.
 const publicados = new Map<string, Carregado>();
 let conviteAtivo: string | null = null;
-let paraPublicar: { stats: Stats; perfil: Perfil } | null = null;
+let paraPublicar: { stats: Stats; perfil: Perfil; commits: Commit[] } | null = null;
 function lerCache(usuario: string): Carregado | null {
   if (ehMeu(usuario)) return memoriaPrivada.get(usuario.toLowerCase()) ?? null;
   try {
@@ -587,7 +587,7 @@ async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90)
   // (total, horários, dias, sequência, linguagens). Assim um vídeo postado não leva mensagem da empresa.
   const visiveis = commits.map((c) => (c.repo.startsWith('privado-') ? { ...c, msg: '' } : c));
   const stats = calcular(visiveis, opcoes);
-  if (meu && conviteAtivo) paraPublicar = { stats: { ...stats, desesperadas: [], palavras: [] }, perfil };
+  if (meu && conviteAtivo) paraPublicar = { stats: { ...stats, desesperadas: [], palavras: [] }, perfil, commits: visiveis.map(({ relogio, add, del, idiomas, repo }) => ({ hash: '', relogio, data: '', hora: 0, minuto: 0, msg: '', add, del, idiomas, repo })) };
   const valor: Carregado = { stats, perfil, foto: await foto };
   gravarCache(usuario, valor);
   return valor;
@@ -667,7 +667,27 @@ async function iniciarSessao(): Promise<void> {
 }
 
 // ---------- Convites: duelo e squad com login ----------
-interface Convite { codigo: string; tipo: 'versus' | 'time'; membros: { stats: Stats; perfil: Perfil }[] }
+interface Membro { stats: Stats; perfil: Perfil; commits?: Commit[]; ate?: string }
+interface Convite { codigo: string; tipo: 'versus' | 'time'; membros: Membro[] }
+let membrosDoConvite: Membro[] = [];
+let mesmaData = true;
+const diaMes = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+// Comparar até a mesma data: corta todo mundo no dia do login mais antigo e recalcula a partir dos commits.
+function prepararPublicados(): string | null {
+  publicados.clear();
+  const datas = membrosDoConvite.map((m) => m.ate).filter((d): d is string => Boolean(d));
+  const corte = mesmaData && datas.length === membrosDoConvite.length && datas.length > 1 ? datas.sort()[0] : null;
+  for (const m of membrosDoConvite) {
+    let stats = m.stats;
+    if (corte && m.commits?.length && m.ate !== corte) {
+      stats = calcular(m.commits.filter((c) => c.data <= corte), { ano: ANO, nome: m.stats.nome, usuario: m.stats.usuario, fonte: 'github', estrelas: m.stats.estrelas });
+      stats = { ...stats, desesperadas: [], palavras: [] };
+    }
+    publicados.set(m.perfil.usuario.toLowerCase(), { stats, perfil: m.perfil, foto: null });
+  }
+  return corte;
+}
 
 // Chave de dono do convite: não é credencial do GitHub, só permite remover gente e fechar o convite.
 const CHAVES = 'commitei:convites';
@@ -689,9 +709,9 @@ async function gerenciar(codigo: string, acao: 'remover' | 'fechar', usuario?: s
 
 const linkDoConvite = (codigo: string): string => `${window.location.origin}${window.location.pathname}?convite=${codigo}`;
 
-async function publicarNoConvite(c: string, token: string, pub: { stats: Stats; perfil: Perfil }): Promise<{ ok: boolean; revogado: boolean; erro?: string }> {
+async function publicarNoConvite(c: string, token: string, pub: { stats: Stats; perfil: Perfil; commits: Commit[] }): Promise<{ ok: boolean; revogado: boolean; erro?: string }> {
   try {
-    const r = await fetch(`${API}/api/publicar`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c, token, stats: pub.stats, perfil: pub.perfil }) });
+    const r = await fetch(`${API}/api/publicar`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c, token, stats: pub.stats, perfil: pub.perfil, commits: pub.commits.map(({ relogio, add, del, idiomas, repo }) => ({ relogio, add, del, idiomas, repo })) }) });
     const corpo = await r.json().catch(() => ({}));
     return { ok: Boolean(corpo.ok), revogado: Boolean(corpo.revogado), erro: corpo.erro };
   } catch {
@@ -727,8 +747,8 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
     $('pc-texto').textContent = duelo
       ? 'Duas pessoas entram com o GitHub, cada uma no próprio navegador, e o duelo usa os commits públicos e privados das duas.'
       : 'Até cinco pessoas entram com o GitHub, cada uma no próprio navegador, e o pódio usa os commits públicos e privados de todo mundo.';
-    publicados.clear();
-    c.membros.forEach((m) => publicados.set(m.perfil.usuario.toLowerCase(), { stats: m.stats, perfil: m.perfil, foto: null }));
+    membrosDoConvite = c.membros;
+    prepararPublicados();
     const limite = duelo ? 2 : 5;
     const souDono = Boolean(chaveDoDono(codigo));
     ($('pc-fechar-convite') as HTMLButtonElement).hidden = !souDono;
@@ -736,7 +756,8 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
       ? c.membros.map((m) => {
           const u = m.perfil.usuario.replace(/[^\w-]/g, '');
           const remover = souDono ? `<button type="button" class="pc-remover" data-remover="${u}" aria-label="Remover @${u} do convite">Remover</button>` : '';
-          return `<li><img src="https://avatars.githubusercontent.com/${u}?s=80" alt="" width="40" height="40"><span><b>@${u}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits em ${ANO}</small></span>${remover}</li>`;
+          const ate = m.ate ? ` · dados até ${diaMes(m.ate)}` : '';
+          return `<li><img src="https://avatars.githubusercontent.com/${u}?s=80" alt="" width="40" height="40"><span><b>@${u}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits${ate}</small></span>${remover}</li>`;
         }).join('')
       : '<li class="pc-vazio">Ninguém entrou ainda. Mande o link para o seu squad.</li>';
     lista.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => { img.style.visibility = 'hidden'; }, { once: true }));
@@ -744,7 +765,20 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
     const ver = $('pc-ver') as HTMLButtonElement;
     ver.textContent = duelo ? 'Ver o duelo' : 'Montar o pódio';
     ver.disabled = c.membros.length < 2;
-    ($('pc-entrar') as HTMLButtonElement).hidden = c.membros.length >= limite || Boolean(meu);
+    const entrar = $('pc-entrar') as HTMLButtonElement;
+    entrar.hidden = Boolean(meu);
+    entrar.className = c.membros.length >= limite ? 'botao-login' : 'botao grande';
+    entrar.textContent = c.membros.length >= limite ? 'Já está aqui? Entre para atualizar seus números' : 'Entrar com o GitHub e participar';
+    // Datas diferentes: escolher entre a mesma data para todos ou a data mais recente de cada um.
+    const datas = [...new Set(c.membros.map((m) => m.ate).filter(Boolean))].sort() as string[];
+    const escolha = $('pc-datas');
+    escolha.hidden = datas.length < 2;
+    if (datas.length > 1) {
+      $('pc-data-igual').textContent = `Todos até ${diaMes(datas[0])}, a data de quem entrou primeiro (mais justo)`;
+      ($('pc-modo-igual') as HTMLInputElement).checked = mesmaData;
+      ($('pc-modo-recente') as HTMLInputElement).checked = !mesmaData;
+    }
+    $('pc-dica-atualizar').hidden = datas.length < 2;
   } catch (e) {
     lista.innerHTML = '';
     $('pc-erro').textContent = (e as Error).message;
@@ -787,6 +821,7 @@ function ligarConvites(): void {
   $('pc-entrar').addEventListener('click', () => { window.location.href = `${API}/api/login?convite=${caixa.dataset.codigo}`; });
   $('pc-copiar').addEventListener('click', () => { if (caixa.dataset.codigo) void copiar(linkDoConvite(caixa.dataset.codigo), 'Link do convite copiado.'); });
   $('pc-fechar').addEventListener('click', () => caixa.close());
+  $('pc-datas').addEventListener('change', () => { mesmaData = ($('pc-modo-igual') as HTMLInputElement).checked; });
   $('pc-membros').addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-remover]');
     const codigo = caixa.dataset.codigo;
@@ -814,6 +849,8 @@ function ligarConvites(): void {
   });
   $('pc-meu').addEventListener('click', () => { if (atual) { caixa.close(); trocarTrilha(atual.trilha); historia.abrir(conteudoDe(atual)); } });
   $('pc-ver').addEventListener('click', () => {
+    const corte = prepararPublicados();
+    if (corte) avisar(`Comparando todo mundo até ${diaMes(corte)}.`);
     const nomes = [...publicados.values()].map((c) => c.perfil.usuario);
     caixa.close();
     if (caixa.dataset.tipo === 'versus') void analisarVersus(nomes[0], nomes[1]);

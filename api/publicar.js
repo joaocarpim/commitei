@@ -61,7 +61,7 @@ async function POST(req) {
   }
   const token = typeof p.token === "string" ? p.token : "";
   const terminar = async (corpo, status = 200) => resposta({ ...corpo, revogado: await revogar(token) }, status);
-  if (bruto.length > 4e5) return terminar({ erro: "Dados grandes demais." }, 413);
+  if (bruto.length > 3e6) return terminar({ erro: "Dados grandes demais." }, 413);
   if (!temRedis) return terminar({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
   if (!p.c || !CODIGO_CONVITE.test(p.c) || !p.stats || !p.perfil?.usuario) return terminar({ erro: "Pedido inv\xE1lido." }, 400);
   let login = "";
@@ -81,9 +81,18 @@ async function POST(req) {
   if (!Number(atual[1]) && Number(atual[2]) >= LIMITE[tipo]) return terminar({ erro: tipo === "versus" ? "Esse duelo j\xE1 tem duas pessoas." : "Esse squad j\xE1 est\xE1 cheio." }, 409);
   const stats = { ...p.stats, desesperadas: [], palavras: [], usuario: login };
   const perfil = { usuario: login, nome: String(p.perfil.nome || login).slice(0, 80), avatar: `https://avatars.githubusercontent.com/${login}`, estrelas: typeof p.perfil.estrelas === "number" ? p.perfil.estrelas : null };
+  const RELOGIO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+  const commits = (Array.isArray(p.commits) ? p.commits : []).slice(0, 2e4).flatMap((c, i) => {
+    if (typeof c?.relogio !== "string" || !RELOGIO.test(c.relogio)) return [];
+    const idiomas = {};
+    for (const [k, v] of Object.entries(c.idiomas || {}).slice(0, 12)) if (typeof v === "number" && k.length <= 40) idiomas[k] = v;
+    const repo = typeof c.repo === "string" && c.repo.length <= 140 ? c.repo : "repo";
+    return [{ hash: `p${i}`, relogio: c.relogio, data: c.relogio.slice(0, 10), hora: Number(c.relogio.slice(11, 13)), minuto: Number(c.relogio.slice(14, 16)), msg: "", add: Number(c.add) || 0, del: Number(c.del) || 0, idiomas, repo }];
+  });
+  const ate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
   const ttl = await redis([["TTL", chave]]);
   const resto = Math.max(60, Number(ttl?.[0]) || TRINTA_DIAS);
-  await redis([["HSET", `${chave}:membros`, dono, JSON.stringify({ stats, perfil, quando: Date.now() })], ["EXPIRE", `${chave}:membros`, resto]]);
+  await redis([["HSET", `${chave}:membros`, dono, JSON.stringify({ stats, perfil, commits, ate, quando: Date.now() })], ["EXPIRE", `${chave}:membros`, resto]]);
   return terminar({ ok: true, tipo });
 }
 export {
