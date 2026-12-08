@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://avatars.githubusercontent.com https://*.vercel.app; img-src 'self' data: blob: https://avatars.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'">
+<title>commitei: o Wrapped do seu ano de código, em português</title>
+<meta name="description" content="Digite o seu @ do GitHub e veja o seu ano em cartões, com uma história em tela cheia, trilha musical feita com os seus commits e versus com os amigos. Grátis e sem login.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="commitei: o Wrapped do seu ano de código">
+<meta property="og:description" content="Seu ano em cartões, com trilha musical feita com os seus commits e versus com os amigos. Em português, sem login.">
+<meta property="og:image" content="https://joaocarpim.github.io/commitei/social.png">
+<meta property="og:url" content="https://joaocarpim.github.io/commitei/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E0E24">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/index-CI7pmKMB.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C7fy-g_6.css">
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div class="progresso-rolagem" aria-hidden="true"></div>
+<header class="topo">
+  <a class="marca" href="./" aria-label="commitei, início">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24V12m10 12V8m10 16V14" /></svg>
+    commitei <span class="selo-ano" data-ano></span>
+  </a>
+  <nav aria-label="Seções">
+    <a href="#versus">Versus</a>
+    <a href="#time">Time</a>
+    <a href="#estrela">Dar uma estrela</a>
+    <a href="https://github.com/joaocarpim/commitei" class="nav-github">GitHub</a>
+    <button type="button" class="som" id="som" aria-pressed="true" aria-label="Ligar ou desligar a música">
+      <span class="som-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="som-texto">Toque em qualquer lugar</span>
+    </button>
+  </nav>
+</header>
+
+<main id="conteudo">
+  <section class="heroi">
+    <div class="grade-fundo" aria-hidden="true"></div>
+    <div class="heroi-texto">
+      <h1>Seu ano<br>em commits.</h1>
+      <p class="lead">Digite o seu @ do GitHub e veja o seu <span data-ano></span> em cartões, numa história em tela cheia e com uma trilha musical feita com os seus próprios commits.</p>
+      <form class="campo-usuario" id="form-perfil" novalidate>
+        <label for="usuario" class="so-leitor">Seu usuário do GitHub</label>
+        <span class="arroba" aria-hidden="true">@</span>
+        <input id="usuario" name="usuario" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="seu-usuario" required>
+        <button class="botao grande" type="submit">Abrir meu <span data-ano></span></button>
+      </form>
+      <p class="erro-campo" id="erro-perfil" role="alert"></p>
+      <div class="atalhos">
+        <button type="button" class="link" id="ver-exemplo">Ver um exemplo</button>
+        <a class="link" href="#versus">Comparar dois perfis</a>
+        <button type="button" class="link rever" id="rever" hidden>Rever</button>
+      </div>
+      <div class="login-caixa">
+        <button type="button" class="botao-login" id="entrar" hidden>Entrar com o GitHub para incluir repositórios privados</button>
+        <p class="login-nota" id="entrar-nota">Opcional. O commitei só consegue <b>ler</b> os repositórios que você escolher no GitHub, nunca alterar nada. O acesso vale para uma análise só e é invalidado quando ela termina. Repositórios privados aparecem como "privado-1", sem o nome real.</p>
+        <p class="login-sessao" id="sessao" hidden>Entrou como <b id="sessao-nome"></b>. Seus repositórios privados entram na próxima análise, e depois dela o commitei sai da conta sozinho. <button type="button" class="link" id="sair">Sair agora</button></p>
+      </div>
+      <ul class="confianca">
+        <li>Grátis, login opcional</li>
+        <li>Em português</li>
+        <li>Com trilha sonora</li>
+      </ul>
+    </div>
+    <div class="baralho" aria-hidden="true">
+      <div class="carta c0"></div><div class="carta c1"></div><div class="carta c2"></div>
+    </div>
+  </section>
+
+
+  <section class="secao" aria-labelledby="t-cartoes">
+    <div class="miolo">
+      <h2 id="t-cartoes">Treze cartões, um ano inteiro</h2>
+      <p class="sub">Do seu horário favorito ao deploy na sexta, cada cartão sai em 1080×1350, o tamanho certo para LinkedIn e Instagram.</p>
+    </div>
+    <div class="esteira" aria-label="Cartões de exemplo, com dados inventados">
+      <div class="esteira-faixa" id="esteira-1"></div>
+      <div class="esteira-faixa reversa" id="esteira-2"></div>
+    </div>
+    <div class="miolo">
+      <ul class="destaques">
+        <li><strong>Deploy na sexta</strong><span>Commits na sexta depois das 16h, com o push mais tarde do ano num terminal.</span></li>
+        <li><strong>Commitou no feriado</strong><span>Tiradentes, Carnaval, Finados, com a Páscoa calculada para cada ano.</span></li>
+        <li><strong>Criou ou consertou</strong><span>Lê "fix", "corrige" e "adiciona" nas mensagens e mostra o tom do seu ano.</span></li>
+        <li><strong>A mensagem mais desesperada</strong><span>Aquele "agora vai!!!" das duas da manhã. Você escolhe se aparece.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="secao trilha-secao" aria-labelledby="t-trilha">
+    <div class="miolo duas">
+      <div>
+        <h2 id="t-trilha">Uma música feita com os seus commits</h2>
+        <p class="sub">Ninguém mais tem a mesma trilha que você.</p>
+        <ul class="regras">
+          <li><strong>Cada compasso é um mês.</strong> Mês cheio vira oito notas; mês parado fica só no acorde.</li>
+          <li><strong>O horário vira melodia.</strong> Commit à noite canta uma oitava acima.</li>
+          <li><strong>O perfil vira estilo.</strong> A Coruja toca lo-fi em lá menor; O Maratonista, um sprint em mi mixolídio.</li>
+        </ul>
+        <button type="button" class="botao" id="ouvir-exemplo">Ligar a música</button>
+        <p class="nota-trilha">É essa trilha que toca no fundo do site. Quando você abre um perfil, ela vira a trilha daquele perfil.</p>
+      </div>
+      <div class="partitura" aria-hidden="true" id="partitura"></div>
+    </div>
+  </section>
+
+  <section class="secao" id="versus" aria-labelledby="t-versus">
+    <div class="miolo">
+      <div class="duelo-caixa">
+        <div class="duelo-texto">
+          <h2 id="t-versus">Quem levou o ano?</h2>
+          <p class="sub">Coloque você contra alguém. São nove cartões frente a frente e um final com a coroa caindo na cabeça de quem venceu.</p>
+          <ul class="selos-secao">
+            <li><b>9</b> cartões frente a frente</li>
+            <li><b>6</b> categorias</li>
+            <li><b>1</b> coroa</li>
+            <li>vídeo com trilha</li>
+          </ul>
+          <form class="duelo-form" id="form-versus" novalidate>
+            <div class="campo-usuario com-foto"><span class="foto-campo" data-foto="vs-a" aria-hidden="true">@</span><input id="vs-a" aria-label="Seu usuário do GitHub" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="voce"></div>
+            <span class="vs-meio" aria-hidden="true">vs</span>
+            <div class="campo-usuario com-foto"><span class="foto-campo" data-foto="vs-b" aria-hidden="true">@</span><input id="vs-b" aria-label="Usuário do GitHub de quem você vai desafiar" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="amigo"></div>
+            <button class="botao grande" type="submit">Começar o duelo</button>
+          </form>
+          <p class="erro-campo" id="erro-versus" role="alert"></p>
+          <div class="convite-caixa" hidden>
+            <button type="button" class="botao-login" data-convite="versus">Gerar link de convite com login</button>
+            <p class="login-nota">Para incluir repositórios privados: cada pessoa abre o link e entra com o GitHub no próprio navegador. Só os números entram no duelo, e o login de cada um é desfeito na hora.</p>
+            <div class="convite-link" hidden>
+              <label class="so-leitor" for="link-versus">Link do convite</label>
+              <input id="link-versus" readonly>
+              <button type="button" class="botao-login" data-copiar-convite>Copiar</button>
+              <button type="button" class="botao-login" data-abrir-convite>Abrir painel</button>
+            </div>
+            <p class="erro-campo" role="alert"></p>
+          </div>
+          <div class="duelos-prontos">
+            <span>Ou veja um duelo lendário:</span>
+            <button type="button" class="chip-duelo" data-a="torvalds" data-b="gvanrossum">torvalds × gvanrossum</button>
+            <button type="button" class="chip-duelo" data-a="gaearon" data-b="yyx990803">gaearon × yyx990803</button>
+            <button type="button" class="chip-duelo" data-a="sindresorhus" data-b="tj">sindresorhus × tj</button>
+          </div>
+        </div>
+        <div class="arena" id="arena" aria-hidden="true">
+          <div class="arena-lado arena-a"><div class="arena-foto"><img alt="" hidden><span>VC</span></div><strong class="arena-nome">@voce</strong></div>
+          <div class="arena-centro"><span class="arena-vs">VS</span><span class="arena-placar"><b class="pa">0</b> × <b class="pb">0</b></span><span class="arena-rodada">rodada 0 de 5</span></div>
+          <div class="arena-lado arena-b"><div class="arena-foto"><img alt="" hidden><span>AM</span></div><strong class="arena-nome">@amigo</strong></div>
+          <ul class="arena-barras">
+            <li><span>Commits</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Dias ativos</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Maior sequência</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Madrugada</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+            <li><span>Deploy na sexta</span><div class="arena-linha"><b class="va">0</b><div class="arena-duelo"><i class="ba"></i><i class="bb"></i></div><b class="vb">0</b></div></li>
+          </ul>
+          <p class="arena-legenda">Prévia com números de exemplo. Os de verdade aparecem no duelo.</p>
+        </div>
+        <div class="previa-cartoes">
+          <p class="previa-titulo">O que vem no duelo <span>Toque num cartão para ver o duelo de exemplo inteiro.</span></p>
+          <div class="mini-cartoes" id="mini-versus"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao" id="time" aria-labelledby="t-time">
+    <div class="miolo">
+      <div class="time-caixa">
+        <div class="podio-mini" id="podio-mini" aria-hidden="true">
+          <div class="pm-lugar pm-2"><div class="arena-foto"><img alt="" hidden><span>2</span></div><strong>@pessoa-2</strong><div class="pm-bloco">2º</div></div>
+          <div class="pm-lugar pm-1"><svg class="pm-coroa" viewBox="0 0 100 62"><path d="M2 60V16l26 20L50 2l22 34 26-20v44z" fill="#FFC529" stroke="#15152B" stroke-width="5" stroke-linejoin="round"/></svg><div class="arena-foto"><img alt="" hidden><span>1</span></div><strong>@pessoa-1</strong><div class="pm-bloco">1º</div></div>
+          <div class="pm-lugar pm-3"><div class="arena-foto"><img alt="" hidden><span>3</span></div><strong>@pessoa-3</strong><div class="pm-bloco">3º</div></div>
+          <div class="pm-resto"><span class="pm-pequeno"><span class="arena-foto"><img alt="" hidden><span>4</span></span><b>4º</b></span><span class="pm-pequeno"><span class="arena-foto"><img alt="" hidden><span>5</span></span><b>5º</b></span></div>
+          <ul class="pm-categorias">
+            <li><span>Mais commits</span><b data-cat="0">@pessoa-1</b></li>
+            <li><span>Coruja do time</span><b data-cat="1">@pessoa-2</b></li>
+            <li><span>Maior sequência</span><b data-cat="2">@pessoa-1</b></li>
+            <li><span>Deploy na sexta</span><b data-cat="3">@pessoa-3</b></li>
+          </ul>
+          <p class="arena-legenda">O pódio sai pela experiência do ano de cada um.</p>
+        </div>
+        <div class="time-texto">
+          <h2 id="t-time">Quem é o MVP do time?</h2>
+          <p class="sub">Junte de 2 a 5 pessoas e descubra quem sobe no pódio, quem é a coruja do time e quem não tem medo de deploy na sexta.</p>
+          <ul class="selos-secao">
+            <li><b>5</b> pessoas no máximo</li>
+            <li><b>6</b> categorias com campeão</li>
+            <li>pódio animado</li>
+            <li>MVP com coroa</li>
+          </ul>
+          <form class="time-form" id="form-time" novalidate>
+            <div class="time-campos">
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">1</span><input aria-label="Perfil 1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-1"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">2</span><input aria-label="Perfil 2" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-2"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">3</span><input aria-label="Perfil 3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-3 (opcional)"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">4</span><input aria-label="Perfil 4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-4 (opcional)"></div>
+              <div class="campo-usuario com-foto"><span class="foto-campo" aria-hidden="true">5</span><input aria-label="Perfil 5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pessoa-5 (opcional)"></div>
+            </div>
+            <p class="dica-colar">Dica: cole vários @ separados por vírgula no primeiro campo.</p>
+            <button class="botao grande" type="submit">Montar o pódio</button>
+          </form>
+          <p class="erro-campo" id="erro-time" role="alert"></p>
+          <div class="convite-caixa" hidden>
+            <button type="button" class="botao-login" data-convite="time">Gerar link de convite com login</button>
+            <p class="login-nota">Para incluir repositórios privados: cada pessoa do squad abre o link e entra com o GitHub no próprio navegador. Só os números entram no pódio, e o login de cada um é desfeito na hora.</p>
+            <div class="convite-link" hidden>
+              <label class="so-leitor" for="link-time">Link do convite</label>
+              <input id="link-time" readonly>
+              <button type="button" class="botao-login" data-copiar-convite>Copiar</button>
+              <button type="button" class="botao-login" data-abrir-convite>Abrir painel</button>
+            </div>
+            <p class="erro-campo" role="alert"></p>
+          </div>
+        </div>
+        <div class="previa-cartoes">
+          <p class="previa-titulo">O que vem no pódio <span>Toque num cartão para ver o ranking de exemplo inteiro.</span></p>
+          <div class="mini-cartoes" id="mini-time"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="secao estrela-secao" id="estrela" aria-labelledby="t-estrela">
+    <div class="miolo estrela-grade">
+      <div class="mascote" id="mascote" aria-hidden="true">
+        <div class="orbita"><span>★</span><span>★</span><span>★</span><span>★</span></div>
+        <svg viewBox="0 0 400 400" class="mascote-svg">
+          <defs>
+            <linearGradient id="ouro-estrela" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFE27A"/><stop offset="0.55" stop-color="#FFC529"/><stop offset="1" stop-color="#F59E0B"/>
+            </linearGradient>
+            <clipPath id="lente-e"><rect x="118" y="160" width="74" height="54" rx="20"/></clipPath>
+            <clipPath id="lente-d"><rect x="208" y="160" width="74" height="54" rx="20"/></clipPath>
+          </defs>
+          <ellipse class="sombra" cx="200" cy="378" rx="104" ry="12" fill="#000" opacity="0.35"/>
+          <g class="corpo">
+            <polygon points="200.0,40.0 245.8,141.9 356.9,154.0 274.2,229.1 297.0,338.5 200.0,283.0 103.0,338.5 125.8,229.1 43.1,154.0 154.2,141.9" fill="#15152B" stroke="#15152B" stroke-width="48" stroke-linejoin="round"/>
+            <polygon points="200.0,40.0 245.8,141.9 356.9,154.0 274.2,229.1 297.0,338.5 200.0,283.0 103.0,338.5 125.8,229.1 43.1,154.0 154.2,141.9" fill="url(#ouro-estrela)" stroke="url(#ouro-estrela)" stroke-width="34" stroke-linejoin="round"/>
+            <ellipse cx="150" cy="116" rx="26" ry="12" fill="#FFF6D0" opacity="0.8" transform="rotate(-28 150 116)"/>
+            <circle class="bochecha" cx="128" cy="244" r="15" fill="#FF3E8E" opacity="0.55"/>
+            <circle class="bochecha" cx="272" cy="244" r="15" fill="#FF3E8E" opacity="0.55"/>
+            <path class="sorriso" d="M158 238 Q200 290 242 238 Q200 262 158 238 Z" fill="#15152B" stroke="#15152B" stroke-width="8" stroke-linejoin="round"/>
+            <path d="M184 262 Q200 276 216 262 Q200 254 184 262 Z" fill="#FF3E8E"/>
+            <g class="oculos">
+              <path d="M96 176 L118 182 M282 182 L304 176" stroke="#15152B" stroke-width="8" stroke-linecap="round"/>
+              <rect x="114" y="156" width="82" height="62" rx="24" fill="#FF3E8E" stroke="#15152B" stroke-width="7"/>
+              <rect x="204" y="156" width="82" height="62" rx="24" fill="#4F61F6" stroke="#15152B" stroke-width="7"/>
+              <path d="M192 180 Q200 170 208 180" stroke="#15152B" stroke-width="7" fill="none" stroke-linecap="round"/>
+              <rect x="118" y="160" width="74" height="54" rx="20" fill="#15152B" opacity="0.55"/>
+              <rect x="208" y="160" width="74" height="54" rx="20" fill="#15152B" opacity="0.55"/>
+              <g clip-path="url(#lente-e)"><rect class="brilho" x="90" y="140" width="22" height="100" fill="#fff" opacity="0.75" transform="rotate(24 155 187)"/></g>
+              <g clip-path="url(#lente-d)"><rect class="brilho b2" x="180" y="140" width="22" height="100" fill="#fff" opacity="0.75" transform="rotate(24 245 187)"/></g>
+            </g>
+          </g>
+          <g class="faiscas" fill="#FFC529">
+            <path class="f1" d="M60 70 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/>
+            <path class="f2" d="M340 60 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5z" fill="#FF3E8E"/>
+            <path class="f3" d="M352 300 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6z" fill="#5BE49B"/>
+            <path class="f4" d="M40 280 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z" fill="#4F61F6"/>
+          </g>
+        </svg>
+      </div>
+      <div class="estrela-texto">
+        <h2 id="t-estrela">Curtiu? Deixa uma estrela.</h2>
+        <p class="sub">O commitei é de código aberto e feito no tempo livre. Cada estrela ajuda mais gente a encontrar o projeto.</p>
+        <a class="cartao-repo" id="cartao-repo" href="https://github.com/joaocarpim/commitei" target="_blank" rel="noopener">
+          <span class="repo-topo">
+            <svg viewBox="0 0 16 16" aria-hidden="true" class="repo-icone"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/></svg>
+            <span class="repo-nome">joaocarpim / <strong>commitei</strong></span>
+            <span class="repo-selo">Público</span>
+          </span>
+          <span class="repo-desc" id="repo-desc">O Wrapped do seu ano de código, em português: cartões, história com trilha musical e versus com os amigos.</span>
+          <span class="repo-meta">
+            <span><i class="bolinha-ts"></i>TypeScript</span>
+            <span>★ <b id="repo-estrelas">—</b></span>
+            <span>⑂ <b id="repo-forks">—</b></span>
+            <span>MIT</span>
+          </span>
+        </a>
+        <div class="botoes estrela-botoes">
+          <a class="botao grande" id="dar-estrela" href="https://github.com/joaocarpim/commitei" target="_blank" rel="noopener"><span class="estrelinha" aria-hidden="true">★</span>Dar uma estrela no GitHub</a>
+          <a class="botao fantasma" href="https://github.com/joaocarpim/commitei#readme" target="_blank" rel="noopener">Ver o código</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="miolo">
+    <p><strong>commitei</strong>, de código aberto. <a href="https://github.com/joaocarpim/commitei">Repositório</a><span class="separar" aria-hidden="true">/</span><a href="https://github.com/joaocarpim/commitei/issues">Sugerir uma ideia</a></p>
+    <p class="fino">Feito por <a href="https://github.com/joaocarpim">@joaocarpim</a>. Não é afiliado ao GitHub. Fonte Bricolage Grotesque (SIL OFL).</p>
+  </div>
+</footer>
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+<dialog class="aviso-seguranca" id="aviso-seguranca" aria-labelledby="aviso-titulo">
+  <div class="aviso-escudo" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="currentColor"/><path d="m17 24 5 5 9-10" fill="none" stroke="#14123a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <h2 id="aviso-titulo">Saímos da sua conta do GitHub</h2>
+  <p>A análise terminou, então o commitei descartou o acesso que você autorizou.</p>
+  <p id="aviso-invalidado"></p>
+  <p id="aviso-convite" hidden></p>
+  <h3>Por que isso acontece</h3>
+  <p>O acesso que você deu é só de leitura e só nos repositórios que você escolheu. Mesmo assim, ele já cumpriu o papel: deixá-lo aberto depois da análise só daria a chance de alguém usar esta aba ou o navegador para ler o seu código.</p>
+  <h3>O que ficou</h3>
+  <p>Só o resultado na tela, com os repositórios privados como "privado-1". Nada foi guardado no servidor. Recarregar ou fechar a página também apaga tudo. Para analisar de novo com os privados, é só entrar outra vez.</p>
+  <p class="aviso-link">Para tirar o acesso do commitei de vez: <a href="https://github.com/settings/installations" target="_blank" rel="noopener">github.com/settings/installations</a></p>
+  <button type="button" class="botao grande" id="aviso-ok">Ver meu resultado</button>
+</dialog>
+<dialog class="aviso-seguranca painel-convite" id="painel-convite" aria-labelledby="pc-titulo">
+  <h2 id="pc-titulo">Convite</h2>
+  <p id="pc-texto"></p>
+  <p class="pc-vagas" id="pc-vagas"></p>
+  <ul class="pc-membros" id="pc-membros"></ul>
+  <fieldset class="pc-datas" id="pc-datas" hidden>
+    <legend>Cada pessoa entrou num dia diferente. Comparar:</legend>
+    <label><input type="radio" name="pc-modo" id="pc-modo-igual" checked> <span id="pc-data-igual">Todos até a mesma data</span></label>
+    <label><input type="radio" name="pc-modo" id="pc-modo-recente"> <span>Cada um até a própria data</span></label>
+  </fieldset>
+  <p class="login-nota" id="pc-dica-atualizar" hidden>Para atualizar os números, a pessoa abre este mesmo link e entra de novo.</p>
+  <p class="erro-campo" id="pc-erro" role="alert"></p>
+  <div class="pc-acoes">
+    <button type="button" class="botao grande" id="pc-entrar">Entrar com o GitHub e participar</button>
+    <button type="button" class="botao grande" id="pc-ver" disabled>Ver o duelo</button>
+    <button type="button" class="botao-login" id="pc-meu" hidden>Ver o meu ano</button>
+    <button type="button" class="botao-login" id="pc-copiar">Copiar link do convite</button>
+    <button type="button" class="botao-login pc-perigo" id="pc-fechar-convite" hidden>Fechar o convite</button>
+    <button type="button" class="link" id="pc-fechar">Fechar</button>
+  </div>
+  <p class="login-nota">Entrar vale para uma análise só. Depois dela, o commitei invalida o acesso no GitHub e não guarda nada além dos números do ano. Nomes de repositórios privados e mensagens de commit não saem do seu navegador.</p>
+</dialog>
+<dialog class="aviso-seguranca" id="escolher-repos" aria-labelledby="er-titulo">
+  <div class="aviso-escudo" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="currentColor"/><path d="M24 16v10M24 32v1" fill="none" stroke="#14123a" stroke-width="4" stroke-linecap="round"/></svg></div>
+  <h2 id="er-titulo">Falta escolher os repositórios</h2>
+  <p>Você entrou, mas ainda não liberou nenhum repositório para o commitei ler. Por segurança, o acesso que acabou de ser criado já foi invalidado.</p>
+  <h3>O que acontece agora</h3>
+  <p>O GitHub abre uma tela para você instalar o commitei e escolher entre todos os repositórios ou só alguns. A permissão é só de leitura: o commitei não consegue criar, apagar ou alterar nada.</p>
+  <p>Em repositórios de organizações, um administrador pode precisar aprovar.</p>
+  <p class="aviso-link">Para tirar o acesso depois: <a href="https://github.com/settings/installations" target="_blank" rel="noopener">github.com/settings/installations</a></p>
+  <div class="pc-acoes">
+    <button type="button" class="botao grande" id="er-ir">Escolher os repositórios no GitHub</button>
+    <button type="button" class="link" id="er-fechar">Agora não</button>
+  </div>
+</dialog>
+</body>
+</html>
