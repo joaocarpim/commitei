@@ -52,7 +52,8 @@ export async function POST(req: Request): Promise<Response> {
     return resposta({ ok: true });
   }
   if (p.acao === 'remover' && typeof p.usuario === 'string' && /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(p.usuario)) {
-    await redis([['HDEL', `convite:${p.c}:membros`, p.usuario.toLowerCase()]]);
+    // Remove a pessoa com login e a versão do computador com o mesmo nome, se houver.
+    await redis([['HDEL', `convite:${p.c}:membros`, p.usuario.toLowerCase(), `local:${p.usuario.toLowerCase()}`]]);
     return resposta({ ok: true });
   }
   return resposta({ erro: 'Pedido inválido.' }, 400);

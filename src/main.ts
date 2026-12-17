@@ -1,6 +1,7 @@
 import './estilo.css';
 import { calcular } from './core/stats';
 import { commitsLeves, semTextoPrivado } from './core/privacidade';
+import { commitsDe, comandoBash, comandoPowerShell, emailsPorQuantidade, lerArquivoLocal, type ResultadoLocal } from './core/gitlocal';
 import { commitsDeDemonstracao } from './core/demo';
 import { renderCartoes } from './core/render';
 import { renderVersus } from './core/versus';
@@ -686,7 +687,7 @@ async function iniciarSessao(): Promise<void> {
 }
 
 // ---------- Convites: duelo e squad com login ----------
-interface Membro { stats: Stats; perfil: Perfil; commits?: Commit[]; ate?: string }
+interface Membro { stats: Stats; perfil: Perfil; commits?: Commit[]; ate?: string; verificado?: boolean }
 interface Convite { codigo: string; tipo: 'versus' | 'time'; membros: Membro[] }
 let membrosDoConvite: Membro[] = [];
 let mesmaData = true;
@@ -763,6 +764,7 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
   const caixa = $('painel-convite') as HTMLDialogElement;
   const lista = $('pc-membros');
   $('pc-erro').textContent = '';
+  $('pc-ok').hidden = true;
   lista.innerHTML = '<li class="pc-vazio">Carregando…</li>';
   ($('pc-meu') as HTMLButtonElement).hidden = !meu;
   ['pc-ver', 'pc-copiar'].forEach((id) => { ($(id) as HTMLButtonElement).hidden = false; });
@@ -776,10 +778,10 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
     const c = await lerConvite(codigo);
     const duelo = c.tipo === 'versus';
     caixa.dataset.tipo = c.tipo;
-    $('pc-titulo').textContent = duelo ? 'Duelo com login' : 'Squad com login';
+    $('pc-titulo').textContent = duelo ? 'Duelo' : 'Squad';
     $('pc-texto').textContent = duelo
-      ? 'Duas pessoas entram com o GitHub, cada uma no próprio navegador, e o duelo usa os commits públicos e privados das duas.'
-      : 'Até cinco pessoas entram com o GitHub, cada uma no próprio navegador, e o pódio usa os commits públicos e privados de todo mundo.';
+      ? 'Duas pessoas entram, cada uma no próprio navegador, com o GitHub ou com o arquivo do computador, e o duelo usa os commits públicos e privados das duas.'
+      : 'Até cinco pessoas entram, cada uma no próprio navegador, com o GitHub ou com o arquivo do computador, e o pódio usa os commits públicos e privados de todo mundo.';
     membrosDoConvite = c.membros;
     prepararPublicados();
     const limite = duelo ? 2 : 5;
@@ -790,7 +792,8 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
           const u = m.perfil.usuario.replace(/[^\w-]/g, '');
           const remover = souDono ? `<button type="button" class="pc-remover" data-remover="${u}" aria-label="Remover @${u} do convite">Remover</button>` : '';
           const ate = m.ate ? ` · dados até ${diaMes(m.ate)}` : '';
-          return `<li><img src="https://avatars.githubusercontent.com/${u}?s=80" alt="" width="40" height="40"><span><b>@${u}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits${ate}</small></span>${remover}</li>`;
+          const origem = m.verificado === false ? '<em class="pc-origem">do computador, não verificado</em>' : '';
+          return `<li><img src="https://avatars.githubusercontent.com/${u}?s=80" alt="" width="40" height="40"><span><b>@${u}</b><small>${m.stats.total.toLocaleString('pt-BR')} commits${ate}</small>${origem}</span>${remover}</li>`;
         }).join('')
       : '<li class="pc-vazio">Ninguém entrou ainda. Mande o link para o seu squad.</li>';
     lista.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => { img.style.visibility = 'hidden'; }, { once: true }));
@@ -895,6 +898,117 @@ function ligarConvites(): void {
   });
 }
 void iniciarSessao();
+
+// ---------- Modo local: arquivo gerado no computador da pessoa ----------
+(function modoLocal(): void {
+  const caixa = $('modo-local') as HTMLDialogElement;
+  const cmd = $('ml-cmd');
+  const ir = $('ml-ir') as HTMLButtonElement;
+  const erro = $('ml-erro');
+  let sistema: 'bash' | 'ps' = /win/i.test(navigator.platform) ? 'ps' : 'bash';
+  let lido: ResultadoLocal | null = null;
+  let paraConvite: string | null = null;
+
+  const mostrarComando = (): void => {
+    cmd.textContent = sistema === 'bash' ? comandoBash(ANO) : comandoPowerShell(ANO);
+    $('ml-nome').textContent = `commitei-${ANO}.txt`;
+    $('ml-aba-bash').setAttribute('aria-selected', String(sistema === 'bash'));
+    $('ml-aba-ps').setAttribute('aria-selected', String(sistema === 'ps'));
+  };
+  const escolhidos = (): string[] => [...caixa.querySelectorAll<HTMLInputElement>('#ml-emails input:checked')].map((i) => i.value);
+  const atualizarBotao = (): void => {
+    ir.disabled = !lido || !escolhidos().length || (Boolean(paraConvite) && !usuarioValido(($('ml-usuario') as HTMLInputElement).value));
+  };
+
+  function abrir(convite: string | null): void {
+    paraConvite = convite;
+    ir.textContent = convite ? 'Entrar no convite' : 'Ver o meu ano';
+    ($('ml-usuario') as HTMLInputElement).placeholder = convite ? 'seu-usuario (obrigatório no convite)' : 'seu-usuario';
+    erro.textContent = '';
+    mostrarComando();
+    atualizarBotao();
+    ($('painel-convite') as HTMLDialogElement).close();
+    caixa.showModal();
+  }
+
+  async function ler(arquivo: File): Promise<void> {
+    erro.textContent = '';
+    if (arquivo.size > 60 * 1024 * 1024) { erro.textContent = 'Esse arquivo é grande demais. Rode o comando numa pasta menor.'; return; }
+    lido = lerArquivoLocal(await arquivo.text(), ANO);
+    const emails = emailsPorQuantidade(lido);
+    if (!emails.length) {
+      lido = null;
+      $('ml-resultado').hidden = true;
+      erro.textContent = `Não achei commits de ${ANO} nesse arquivo. Confira se rodou o comando na pasta onde ficam os repositórios.`;
+      atualizarBotao();
+      return;
+    }
+    const total = emails.reduce((a, e) => a + e.commits, 0);
+    $('ml-resumo').textContent = `${total.toLocaleString('pt-BR')} commits de ${ANO} em ${lido.repositorios} ${lido.repositorios === 1 ? 'repositório' : 'repositórios'}.`;
+    // Já marca o e-mail com mais commits e os que aparecem bastante (costuma ser a mesma pessoa).
+    $('ml-emails').innerHTML = emails.slice(0, 30).map((e, i) => {
+      const id = `ml-e-${i}`;
+      const marcado = i === 0 || e.commits >= emails[0].commits * 0.25;
+      return `<label for="${id}"><input type="checkbox" id="${id}" value="${e.email.replace(/"/g, '')}"${marcado ? ' checked' : ''}> <span>${e.email.replace(/[<>&]/g, '') || '(sem e-mail)'} <small>${e.commits.toLocaleString('pt-BR')} commits</small></span></label>`;
+    }).join('');
+    $('ml-resultado').hidden = false;
+    atualizarBotao();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-modo-local]').forEach((b) => b.addEventListener('click', () => {
+    const painel = $('painel-convite') as HTMLDialogElement;
+    abrir(b.id === 'pc-local' ? painel.dataset.codigo || null : null);
+  }));
+  $('ml-aba-bash').addEventListener('click', () => { sistema = 'bash'; mostrarComando(); });
+  $('ml-aba-ps').addEventListener('click', () => { sistema = 'ps'; mostrarComando(); });
+  $('ml-copiar').addEventListener('click', () => void copiar(cmd.textContent || '', 'Comando copiado. Cole no terminal.'));
+  $('ml-fechar').addEventListener('click', () => caixa.close());
+  $('ml-emails').addEventListener('change', atualizarBotao);
+  $('ml-usuario').addEventListener('input', atualizarBotao);
+  const input = $('ml-input') as HTMLInputElement;
+  input.addEventListener('change', () => { if (input.files?.[0]) void ler(input.files[0]); });
+  const solta = $('ml-solta');
+  solta.addEventListener('dragover', (e) => { e.preventDefault(); solta.classList.add('em-cima'); });
+  solta.addEventListener('dragleave', () => solta.classList.remove('em-cima'));
+  solta.addEventListener('drop', (e) => { e.preventDefault(); solta.classList.remove('em-cima'); const f = e.dataTransfer?.files[0]; if (f) void ler(f); });
+
+  ir.addEventListener('click', async () => {
+    if (!lido) return;
+    const commits = commitsDe(lido, escolhidos());
+    const usuario = usuarioValido(($('ml-usuario') as HTMLInputElement).value);
+    const stats = calcular(commits, { ano: ANO, nome: usuario || '', usuario: usuario || '', fonte: 'log', estrelas: null });
+    if (!stats.total) { erro.textContent = 'Nenhum commit desses e-mails em ' + ANO + '.'; return; }
+
+    if (paraConvite) {
+      ir.disabled = true;
+      try {
+        const r = await fetch(`${API}/api/publicar`, {
+          method: 'POST', headers: { 'content-type': 'text/plain' },
+          body: JSON.stringify({ c: paraConvite, local: true, apelido: usuario, stats: { ...stats, desesperadas: [], palavras: [] }, perfil: { usuario, nome: usuario }, commits: commitsLeves(commits) }),
+        });
+        const corpo = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(corpo.erro || 'Não consegui colocar seus números no convite.');
+        caixa.close();
+        lido = null;
+        $('ml-resultado').hidden = true;
+        input.value = '';
+        await abrirPainelConvite(paraConvite, null);
+        $('pc-ok').textContent = 'Seus números entraram no convite. Nada do arquivo além deles saiu do seu computador.';
+        $('pc-ok').hidden = false;
+      } catch (e) {
+        erro.textContent = (e as Error).message;
+      } finally { atualizarBotao(); }
+      return;
+    }
+
+    caixa.close();
+    historia.carregando('Montando o seu ano');
+    const foto = usuario ? await fotoComoDataUrl(`https://avatars.githubusercontent.com/${usuario}?s=320`) : null;
+    const trilha = comporTrilha(stats);
+    const cena = cenaPerfil(stats, await imagemDe(foto), trilha);
+    apresentar({ tipo: 'perfil', stats, rival: null, cartoes: cartoesDoPerfil(stats, { comunidade: null }), trilha, cena, rotulo: 'resumo do seu computador' });
+  });
+})();
 
 async function analisarPerfil(usuario: string): Promise<void> {
   controle?.abort();

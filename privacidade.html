@@ -40,6 +40,10 @@
     <li><b>Mensagens de commits privados não entram em cartão nenhum.</b> Os commits privados contam só nos números: total, horários, dias, sequência e linguagens.</li>
   </ul>
 
+  <h2>Importar do seu computador</h2>
+  <p>Sem login, dá para rodar um comando no terminal, na pasta onde ficam os seus repositórios clonados. Ele gera um arquivo com a data, a hora, as linhas e o tipo de arquivo de cada commit, sem mensagens e sem código. O site lê esse arquivo no seu navegador: ele não vai para o servidor, e as pastas viram "privado-1", "privado-2" etc. Esse caminho não pede permissão a ninguém, nem ao GitHub nem à sua organização.</p>
+  <p>Se você usar o arquivo para entrar num convite, só os números do ano vão para o servidor, como no login, marcados como "do computador, não verificado", porque não dá para confirmar de quem são.</p>
+
   <h2>Duelos e squads por convite</h2>
   <p>Quando alguém entra por um link de convite, o navegador dessa pessoa calcula o ano dela e envia ao servidor só isto: os números do ano e uma lista leve dos commits com data, hora, linhas alteradas, linguagens e repositório (privados como "privado-N"), sem mensagem. O servidor confere no GitHub que os números são mesmo daquela conta e invalida o acesso no mesmo passo.</p>
   <p>Esses dados ficam guardados por até 30 dias. Quem criou o convite pode remover uma pessoa ou fechar o convite. Fechar apaga na hora os dados de todo mundo no servidor e tudo o que o commitei guardou no navegador de quem fechou.</p>

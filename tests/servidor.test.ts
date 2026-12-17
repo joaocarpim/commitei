@@ -22,7 +22,7 @@ function redisFalso() {
       case 'EXPIRE': return 1;
       case 'TTL': return 1000;
       case 'HSET': hash(chave).set(String(a[0]), String(a[1])); return 1;
-      case 'HDEL': hash(chave).delete(String(a[0])); return 1;
+      case 'HDEL': a.forEach((x) => hash(chave).delete(String(x))); return 1;
       case 'HEXISTS': return hash(chave).has(String(a[0])) ? 1 : 0;
       case 'HLEN': return hash(chave).size;
       case 'HVALS': return [...hash(chave).values()];
@@ -286,6 +286,22 @@ describe('publicar no convite', () => {
     expect((await enviar(p, 'ghu_caio_cccccccccccccccccc', 'caio')).status).toBe(409);
     expect((await enviar(p, TOKEN_ANA, 'ana')).status).toBe(200);
     expect(revogados).toHaveLength(4);
+  });
+
+  it('modo local: entra sem token, marcado como não verificado', async () => {
+    const p = await preparar('time');
+    const r = await p.POST!(new Request('https://app.test/api/publicar', { method: 'POST', headers: { 'x-forwarded-for': '3.3.3.3' }, body: JSON.stringify({ c: 'abcde23456', local: true, apelido: 'Duda', stats: stats('qualquer'), perfil: { usuario: 'qualquer' } }) }));
+    expect(await r.json()).toMatchObject({ ok: true });
+    const salvo = JSON.parse(redis.hash('convite:abcde23456:membros').get('local:duda')!);
+    expect(salvo).toMatchObject({ verificado: false, perfil: { usuario: 'Duda' } });
+    expect(revogados).toEqual([]);
+  });
+
+  it('modo local não pode usar o nome de quem já entrou com login', async () => {
+    const p = await preparar('time');
+    await enviar(p, TOKEN_ANA, 'ana');
+    const r = await p.POST!(new Request('https://app.test/api/publicar', { method: 'POST', body: JSON.stringify({ c: 'abcde23456', local: true, apelido: 'ana', stats: stats('ana'), perfil: { usuario: 'ana' } }) }));
+    expect(r.status).toBe(409);
   });
 
   it('convite inexistente: recusa e invalida o token', async () => {

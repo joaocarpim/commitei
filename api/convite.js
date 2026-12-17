@@ -81,7 +81,7 @@ async function POST(req) {
     return resposta({ ok: true });
   }
   if (p.acao === "remover" && typeof p.usuario === "string" && /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(p.usuario)) {
-    await redis([["HDEL", `convite:${p.c}:membros`, p.usuario.toLowerCase()]]);
+    await redis([["HDEL", `convite:${p.c}:membros`, p.usuario.toLowerCase(), `local:${p.usuario.toLowerCase()}`]]);
     return resposta({ ok: true });
   }
   return resposta({ erro: "Pedido inv\xE1lido." }, 400);

@@ -560,3 +560,30 @@ body.travado .progresso-rolagem { display: none; }
 .aviso-amplo .botao:disabled { opacity: 0.45; cursor: not-allowed; }
 .login-nota .link { font-size: inherit; padding: 0; }
 .pc-amplo { text-align: center; margin: -2px 0 2px; }
+
+/* ---------- Modo local ---------- */
+.local-chamada { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 18px 0 0; max-width: 620px; }
+.local-chamada span { font-size: 13px; color: var(--mudo); }
+.modo-local { width: min(640px, calc(100vw - 32px)); }
+.ml-passos { margin: 8px 0 4px; padding-left: 22px; display: grid; gap: 16px; }
+.ml-passos li { font-size: 15px; line-height: 1.55; color: #d9dcf5; }
+.ml-passos code, .modo-local code { font-size: 13px; background: rgba(255, 255, 255, 0.08); padding: 1px 6px; border-radius: 6px; }
+.ml-abas { display: flex; gap: 6px; margin: 10px 0 0; }
+.ml-abas button { font: inherit; font-size: 13px; font-weight: 700; color: var(--mudo); background: none; border: 0; border-radius: 10px 10px 0 0; padding: 8px 12px; cursor: pointer; }
+.ml-abas button[aria-selected='true'] { color: var(--papel); background: rgba(0, 0, 0, 0.35); }
+.ml-comando { margin: 0 0 10px; padding: 12px 14px; border-radius: 0 12px 12px 12px; background: rgba(0, 0, 0, 0.35); color: #e8eaff; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 150px; overflow: auto; }
+.ml-arquivo { display: grid; place-items: center; margin-top: 10px; min-height: 92px; border-radius: 16px; border: 2px dashed rgba(255, 255, 255, 0.25); cursor: pointer; text-align: center; padding: 14px; color: #d9dcf5; transition: border-color 0.2s, background 0.2s; position: relative; }
+.ml-arquivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ml-arquivo:focus-within, .ml-arquivo.em-cima, .ml-arquivo:hover { border-color: var(--ouro); background: rgba(255, 197, 41, 0.06); }
+.ml-resultado { margin-top: 14px; display: grid; gap: 10px; }
+.ml-resultado[hidden] { display: none; }
+.ml-resultado #ml-resumo { font-weight: 800; color: #8ef0b4; margin: 0; }
+.ml-emails > div { display: grid; gap: 8px; max-height: 180px; overflow-y: auto; }
+.ml-emails label span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ml-emails small { color: var(--mudo); }
+.ml-campo { display: grid; gap: 6px; font-size: 14px; color: #d9dcf5; }
+.ml-campo input { font: inherit; color: var(--papel); background: rgba(0, 0, 0, 0.25); border: 0; border-radius: 12px; padding: 10px 12px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18); }
+.ml-campo input:focus-visible { outline: 3px solid var(--ouro); outline-offset: 2px; }
+.pc-origem { font-style: normal; font-size: 12px; color: #ffcf8a; }
+.aviso-seguranca .pc-ok { margin: 4px 0 0; font-weight: 700; color: #8ef0b4; }
+.pc-ok[hidden] { display: none; }

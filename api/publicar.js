@@ -87,23 +87,32 @@ async function POST(req) {
   if (!temRedis) return terminar({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
   if (!await limitar(req, "publicar", 30, 3600)) return terminar({ erro: "Muitas tentativas em pouco tempo. Tente de novo daqui a uma hora." }, 429);
   if (!p.c || !CODIGO_CONVITE.test(p.c) || !p.stats || !p.perfil?.usuario) return terminar({ erro: "Pedido inv\xE1lido." }, 400);
+  if (p.local === true) {
+    const apelido = String(p.apelido || "").trim();
+    if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(apelido)) return terminar({ erro: "Escolha um nome com letras, n\xFAmeros ou h\xEDfen." }, 400);
+    p.perfil = { ...p.perfil, usuario: apelido, nome: apelido };
+    p.stats = { ...p.stats, usuario: apelido };
+  }
   let login = "";
-  try {
+  if (p.local === true) login = String(p.apelido).trim();
+  else try {
     const r = await fetch("https://api.github.com/user", { headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "commitei" } });
     if (r.ok) login = (await r.json()).login || "";
   } catch {
   }
   const dono = login.toLowerCase();
-  if (!dono || dono !== String(p.stats.usuario).toLowerCase() || dono !== p.perfil.usuario.toLowerCase()) {
+  if (!p.local && (!dono || dono !== String(p.stats.usuario).toLowerCase() || dono !== String(p.perfil?.usuario).toLowerCase())) {
     return terminar({ erro: "N\xE3o consegui confirmar que esses n\xFAmeros s\xE3o seus." }, 403);
   }
   const chave = `convite:${p.c}`;
-  const atual = await redis([["GET", chave], ["HEXISTS", `${chave}:membros`, dono], ["HLEN", `${chave}:membros`]]);
+  const campo = p.local ? `local:${dono}` : dono;
+  const atual = await redis([["GET", chave], ["HEXISTS", `${chave}:membros`, campo], ["HLEN", `${chave}:membros`], ["HEXISTS", `${chave}:membros`, dono]]);
   if (!atual || !atual[0]) return terminar({ erro: "Esse convite n\xE3o existe ou j\xE1 expirou." }, 404);
   const { tipo } = JSON.parse(String(atual[0]));
+  if (p.local && Number(atual[3])) return terminar({ erro: `@${login} j\xE1 est\xE1 no convite com login. Use outro nome.` }, 409);
   if (!Number(atual[1]) && Number(atual[2]) >= LIMITE[tipo]) return terminar({ erro: tipo === "versus" ? "Esse duelo j\xE1 tem duas pessoas." : "Esse squad j\xE1 est\xE1 cheio." }, 409);
   const stats = { ...p.stats, desesperadas: [], palavras: [], usuario: login };
-  const perfil = { usuario: login, nome: String(p.perfil.nome || login).slice(0, 80), avatar: `https://avatars.githubusercontent.com/${login}`, estrelas: typeof p.perfil.estrelas === "number" ? p.perfil.estrelas : null };
+  const perfil = { usuario: login, nome: String(p.perfil.nome || login).slice(0, 80), avatar: `https://avatars.githubusercontent.com/${login}`, estrelas: p.local ? null : typeof p.perfil.estrelas === "number" ? p.perfil.estrelas : null };
   const RELOGIO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
   const commits = (Array.isArray(p.commits) ? p.commits : []).slice(0, 2e4).flatMap((c, i) => {
     if (typeof c?.relogio !== "string" || !RELOGIO.test(c.relogio)) return [];
@@ -115,7 +124,7 @@ async function POST(req) {
   const ate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
   const ttl = await redis([["TTL", chave]]);
   const resto = Math.max(60, Number(ttl?.[0]) || TRINTA_DIAS);
-  await redis([["HSET", `${chave}:membros`, dono, JSON.stringify({ stats, perfil, commits, ate, quando: Date.now() })], ["EXPIRE", `${chave}:membros`, resto]]);
+  await redis([["HSET", `${chave}:membros`, campo, JSON.stringify({ stats, perfil, commits, ate, quando: Date.now(), verificado: !p.local })], ["EXPIRE", `${chave}:membros`, resto], ...p.local ? [] : [["HDEL", `${chave}:membros`, `local:${dono}`]]]);
   return terminar({ ok: true, tipo });
 }
 export {

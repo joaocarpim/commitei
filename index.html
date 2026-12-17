@@ -53,6 +53,7 @@
         <a class="link" href="#versus">Comparar dois perfis</a>
         <button type="button" class="link rever" id="rever" hidden>Rever</button>
       </div>
+      <p class="local-chamada"><button type="button" class="botao-login" data-modo-local>Sem login: importar do seu computador</button> <span>Funciona com os repositórios da empresa, sem pedir permissão a ninguém.</span></p>
       <div class="login-caixa">
         <button type="button" class="botao-login" id="entrar" hidden>Entrar com o GitHub para incluir repositórios privados</button>
         <p class="login-nota" id="entrar-nota">Opcional, e inclui os repositórios da sua organização. O commitei só lê os commits, o acesso vale para uma análise só e a autorização é desfeita quando ela termina. Repositórios privados aparecem como "privado-1", sem o nome real. <a href="./privacidade.html">Como tratamos os seus dados</a></p>
@@ -319,16 +320,18 @@
     <label><input type="radio" name="pc-modo" id="pc-modo-recente"> <span>Cada um até a própria data</span></label>
   </fieldset>
   <p class="login-nota" id="pc-dica-atualizar" hidden>Para atualizar os números, a pessoa abre este mesmo link e entra de novo.</p>
+  <p class="pc-ok" id="pc-ok" role="status" hidden></p>
   <p class="erro-campo" id="pc-erro" role="alert"></p>
   <div class="pc-acoes">
     <button type="button" class="botao grande" id="pc-entrar">Entrar com o GitHub e participar</button>
+    <button type="button" class="botao-login" id="pc-local" data-modo-local>Participar com o arquivo do computador</button>
     <button type="button" class="botao grande" id="pc-ver" disabled>Ver o duelo</button>
     <button type="button" class="botao-login" id="pc-meu" hidden>Ver o meu ano</button>
     <button type="button" class="botao-login" id="pc-copiar">Copiar link do convite</button>
     <button type="button" class="botao-login pc-perigo" id="pc-fechar-convite" hidden>Fechar o convite</button>
     <button type="button" class="link" id="pc-fechar">Fechar</button>
   </div>
-  <p class="login-nota">Entrar vale para uma análise só. Depois dela, o commitei desfaz a autorização no GitHub e não guarda nada além dos números do ano. Nomes de repositórios privados e mensagens de commit não saem do seu navegador. <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
+  <p class="login-nota">Entrar com o GitHub vale para uma análise só: depois dela, o commitei desfaz a autorização. O arquivo do computador é lido no seu navegador e não pede permissão nenhuma. Nos dois casos, o convite guarda só os números do ano. Nomes de repositórios privados e mensagens de commit não saem do seu navegador. <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
 </dialog>
 <dialog class="aviso-seguranca aviso-amplo" id="aviso-amplo" aria-labelledby="aa-titulo">
   <div class="aviso-escudo alerta" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="currentColor"/><path d="M24 16v10M24 32v1" fill="none" stroke="#14123a" stroke-width="4" stroke-linecap="round"/></svg></div>
@@ -351,6 +354,44 @@
     <button type="button" class="link" id="aa-voltar">Voltar</button>
   </div>
   <p class="aviso-link"><a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
+</dialog>
+<dialog class="aviso-seguranca modo-local" id="modo-local" aria-labelledby="ml-titulo">
+  <h2 id="ml-titulo">Importar do seu computador</h2>
+  <p>Lê os repositórios que já estão clonados na sua máquina, inclusive os da empresa. Não precisa de login nem de permissão de ninguém, e o arquivo é lido aqui no seu navegador: nada dele vai para o servidor.</p>
+  <ol class="ml-passos">
+    <li>
+      <b>Abra o terminal na pasta onde ficam os seus repositórios</b> (por exemplo, <code>~/projetos</code>) e rode o comando:
+      <div class="ml-abas" role="tablist" aria-label="Sistema">
+        <button type="button" role="tab" id="ml-aba-bash" aria-selected="true" aria-controls="ml-cmd">Mac ou Linux</button>
+        <button type="button" role="tab" id="ml-aba-ps" aria-selected="false" aria-controls="ml-cmd">Windows (PowerShell)</button>
+      </div>
+      <pre class="ml-comando" id="ml-cmd" role="tabpanel" tabindex="0"></pre>
+      <button type="button" class="botao-login" id="ml-copiar">Copiar o comando</button>
+      <p class="login-nota">Ele cria o arquivo <code id="ml-nome">commitei.txt</code> com a data, a hora, as linhas e o tipo de arquivo de cada commit. Mensagens de commit e código não entram.</p>
+    </li>
+    <li>
+      <b>Escolha o arquivo gerado.</b>
+      <label class="ml-arquivo" id="ml-solta">
+        <input type="file" id="ml-input" accept=".txt,text/plain">
+        <span>Arraste o arquivo aqui ou clique para escolher</span>
+      </label>
+    </li>
+  </ol>
+  <div class="ml-resultado" id="ml-resultado" hidden>
+    <p id="ml-resumo"></p>
+    <fieldset class="pc-datas ml-emails">
+      <legend>Quais destes e-mails são seus?</legend>
+      <div id="ml-emails"></div>
+    </fieldset>
+    <label class="ml-campo">Seu @ do GitHub (opcional, para aparecer a foto e o nome)
+      <input id="ml-usuario" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="seu-usuario">
+    </label>
+  </div>
+  <p class="erro-campo" id="ml-erro" role="alert"></p>
+  <div class="pc-acoes">
+    <button type="button" class="botao grande" id="ml-ir" disabled>Ver o meu ano</button>
+    <button type="button" class="link" id="ml-fechar">Fechar</button>
+  </div>
 </dialog>
 </body>
 </html>
