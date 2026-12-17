@@ -11,7 +11,7 @@ import { nivel, xpDe } from './core/nivel';
 import { comporTrilha, type Composicao } from './core/musica';
 import type { Cartao, Commit, Comunidade, Stats } from './core/tipos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil, type Progresso } from './dados/github';
-import { descobrirUsuario, gravarSessao, invalidar, invalidarAoSair, lerRetornoDoLogin, lerSessao, repositoriosLiberados, sair, type Sessao } from './dados/sessao';
+import { descobrirUsuario, gravarSessao, invalidar, invalidarAoSair, lerRetornoDoLogin, lerSessao, sair, type Sessao } from './dados/sessao';
 import { Tocador, gerarWav } from './ui/som';
 import { baixarBlob, fotoComoDataUrl, imagemDe, paraPng, svgParaImagem } from './ui/imagem';
 import { criarHistoria, type ConteudoHistoria } from './ui/historia';
@@ -630,7 +630,6 @@ function mostrarSessao(): void {
   const entrar = $('entrar');
   const quadro = $('sessao');
   entrar.hidden = Boolean(sessao) || !API;
-  $('entrar-amplo').hidden = entrar.hidden;
   quadro.hidden = !sessao;
   if (sessao) {
     $('sessao-nome').textContent = `@${sessao.usuario}`;
@@ -639,22 +638,16 @@ function mostrarSessao(): void {
   }
 }
 
-// Acesso amplo: antes de mandar para o GitHub, explica o que muda e pede confirmação.
+// Antes de mandar para o GitHub, explica o que o login pede e como o commitei protege, e pede confirmação.
 function pedirAcessoAmplo(): void {
   const caixa = $('aviso-amplo') as HTMLDialogElement;
   const ok = $('aa-entendi') as HTMLInputElement;
   ok.checked = false;
   ($('aa-ir') as HTMLButtonElement).disabled = true;
-  ($('escolher-repos') as HTMLDialogElement).close();
   caixa.showModal();
   ok.focus();
 }
 
-function pedirInstalacao(): void {
-  const caixa = $('escolher-repos') as HTMLDialogElement;
-  caixa.showModal();
-  $('er-ir').focus();
-}
 
 async function iniciarSessao(): Promise<void> {
   invalidarAoSair(API);
@@ -664,13 +657,7 @@ async function iniciarSessao(): Promise<void> {
     $('erro-perfil').textContent = retorno.erro === 'negado' ? 'Você cancelou o login. Dá para usar o commitei sem entrar.' : 'Não consegui concluir o login. Tente de novo.';
   } else if (retorno?.token) {
     const usuario = await descobrirUsuario(retorno.token);
-    // No modo amplo não há instalação para conferir: o token já vê o que a pessoa vê.
-    const liberados = usuario && retorno.modo === 'app' ? await repositoriosLiberados(retorno.token) : null;
-    if (usuario && liberados === 0) {
-      // Entrou, mas ainda não escolheu nenhum repositório para o app ler: invalida e manda escolher.
-      void invalidar(API, retorno.token);
-      pedirInstalacao();
-    } else if (usuario) {
+    if (usuario) {
       sessao = { token: retorno.token, usuario, modo: retorno.modo };
       gravarSessao(sessao);
       // A análise começa na hora: o token vive só o tempo dela.
@@ -683,12 +670,10 @@ async function iniciarSessao(): Promise<void> {
   }
   if (retorno?.erro && conviteAtivo) void abrirPainelConvite(conviteAtivo, null);
   mostrarSessao();
-  $('entrar').addEventListener('click', () => { window.location.href = `${API}/api/login`; });
+  // Entrar sempre passa pelo aviso: o GitHub vai pedir leitura e escrita, e o commitei explica antes.
+  $('entrar').addEventListener('click', pedirAcessoAmplo);
   $('sair').addEventListener('click', () => { const t = sessao?.token; sair(); sessao = null; mostrarSessao(); if (t) void invalidar(API, t); });
   $('aviso-ok').addEventListener('click', () => ($('aviso-seguranca') as HTMLDialogElement).close());
-  $('er-ir').addEventListener('click', () => { window.location.href = `${API}/api/login?instalar=1${conviteAtivo ? `&convite=${conviteAtivo}` : ''}`; });
-  $('er-fechar').addEventListener('click', () => ($('escolher-repos') as HTMLDialogElement).close());
-  document.querySelectorAll<HTMLElement>('[data-acesso-amplo]').forEach((b) => b.addEventListener('click', pedirAcessoAmplo));
   $('aa-entendi').addEventListener('change', () => { ($('aa-ir') as HTMLButtonElement).disabled = !($('aa-entendi') as HTMLInputElement).checked; });
   $('aa-voltar').addEventListener('click', () => ($('aviso-amplo') as HTMLDialogElement).close());
   $('aa-ir').addEventListener('click', () => {
@@ -815,7 +800,6 @@ async function abrirPainelConvite(codigo: string, meu: Analise | null): Promise<
     ver.disabled = c.membros.length < 2;
     const entrar = $('pc-entrar') as HTMLButtonElement;
     entrar.hidden = Boolean(meu);
-    (caixa.querySelector('.pc-amplo') as HTMLElement).hidden = Boolean(meu);
     entrar.className = c.membros.length >= limite ? 'botao-login' : 'botao grande';
     entrar.textContent = c.membros.length >= limite ? 'Já está aqui? Entre para atualizar seus números' : 'Entrar com o GitHub e participar';
     // Datas diferentes: escolher entre a mesma data para todos ou a data mais recente de cada um.
@@ -867,7 +851,7 @@ function ligarConvites(): void {
     const codigo = b.closest<HTMLElement>('.convite-link')!.dataset.codigo;
     if (codigo) void abrirPainelConvite(codigo, null);
   }));
-  $('pc-entrar').addEventListener('click', () => { window.location.href = `${API}/api/login?convite=${caixa.dataset.codigo}`; });
+  $('pc-entrar').addEventListener('click', pedirAcessoAmplo);
   $('pc-copiar').addEventListener('click', () => { if (caixa.dataset.codigo) void copiar(linkDoConvite(caixa.dataset.codigo), 'Link do convite copiado.'); });
   $('pc-fechar').addEventListener('click', () => caixa.close());
   $('pc-datas').addEventListener('change', () => { mesmaData = ($('pc-modo-igual') as HTMLInputElement).checked; });

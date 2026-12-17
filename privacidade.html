@@ -21,7 +21,7 @@
     <h2 id="resumo">O resumo</h2>
     <ul>
       <li>Sem login, o commitei só lê o que já é público no seu GitHub.</li>
-      <li>Com login, ele só consegue <b>ler</b> os repositórios que você escolher, nunca alterar nada, e o acesso é desfeito quando a análise termina.</li>
+      <li>Com login, ele lê os commits dos seus repositórios, inclusive os da organização, e a autorização é desfeita quando a análise termina.</li>
       <li>Nomes de repositórios privados e mensagens de commits privados não aparecem nos cartões e nunca saem do seu navegador.</li>
       <li>O servidor guarda só números do ano, e convites somem em até 30 dias.</li>
     </ul>
@@ -31,17 +31,14 @@
   <p>Quando você digita um @, o commitei busca na API pública do GitHub os commits públicos daquela conta no ano, o perfil e os repositórios públicos. A busca sai do seu navegador ou do servidor do commitei, na Vercel. O servidor guarda o resultado por 6 horas para não repetir a busca para todo mundo.</p>
 
   <h2>Com login</h2>
-  <p>O login é opcional e serve para incluir repositórios privados, inclusive de organizações.</p>
+  <p>O login é opcional e serve para incluir repositórios privados, inclusive os da sua organização.</p>
   <ul>
-    <li><b>Permissão:</b> o commitei é um GitHub App com permissão só de leitura de conteúdo. Você escolhe no GitHub se ele vê todos os seus repositórios ou só alguns, e em organizações um administrador pode precisar aprovar.</li>
+    <li><b>Permissão:</b> o login usa as suas próprias permissões. Por isso os repositórios da organização entram sem precisar de administrador, mas o GitHub só oferece esse acesso como <b>leitura e escrita</b>. O commitei só lê os commits, e o site avisa e pede confirmação antes de entrar. Se a organização bloqueia esse tipo de app, os repositórios dela ficam de fora.</li>
     <li><b>O acesso fica só na memória da página.</b> Ele não vai para localStorage, sessionStorage, cookie ou endereço, e não é guardado no servidor.</li>
-    <li><b>O acesso é desfeito sozinho</b> quando a análise termina, quando você recarrega a página ou quando fecha a aba. O commitei pede ao GitHub para desfazer a autorização inteira, então no próximo login você autoriza de novo, e mostra um aviso. Se algo falhar, ele expira sozinho em 8 horas.</li>
+    <li><b>A autorização é desfeita sozinha</b> quando a análise termina, quando você recarrega a página ou quando fecha a aba. O commitei pede ao GitHub para desfazer a autorização inteira, então no próximo login você autoriza de novo, e mostra um aviso.</li>
     <li><b>Repositórios privados aparecem como "privado-1", "privado-2" etc.</b> O nome real não entra em nenhum cartão, vídeo ou link.</li>
     <li><b>Mensagens de commits privados não entram em cartão nenhum.</b> Os commits privados contam só nos números: total, horários, dias, sequência e linguagens.</li>
   </ul>
-
-  <h2>Acesso amplo (opcional)</h2>
-  <p>Se a sua organização ainda não instalou o commitei e você não é administrador, dá para usar o acesso amplo. Ele usa as suas próprias permissões, então o GitHub pede <b>leitura e escrita</b> a todos os repositórios que você vê. O commitei só lê os commits, e todas as proteções acima continuam valendo: o acesso fica só na memória, vale uma análise e a autorização é desfeita no fim. O site mostra um aviso e pede confirmação antes. Se der para esperar, o mais seguro é pedir ao administrador para instalar o commitei, que pede só leitura.</p>
 
   <h2>Duelos e squads por convite</h2>
   <p>Quando alguém entra por um link de convite, o navegador dessa pessoa calcula o ano dela e envia ao servidor só isto: os números do ano e uma lista leve dos commits com data, hora, linhas alteradas, linguagens e repositório (privados como "privado-N"), sem mensagem. O servidor confere no GitHub que os números são mesmo daquela conta e invalida o acesso no mesmo passo.</p>
@@ -69,7 +66,7 @@
   </ul>
 
   <h2>Como tirar o acesso</h2>
-  <p>A qualquer momento, em <a href="https://github.com/settings/installations">github.com/settings/installations</a>, você pode mudar quais repositórios o commitei lê ou desinstalá-lo de vez.</p>
+  <p>O commitei já desfaz a autorização no fim de cada análise. Para conferir ou revogar manualmente, abra <a href="https://github.com/settings/applications">github.com/settings/applications</a>.</p>
 
   <h2>Dúvidas ou pedido para apagar dados</h2>
   <p>Abra uma issue em <a href="https://github.com/joaocarpim/commitei/issues">github.com/joaocarpim/commitei/issues</a>. O código é aberto, então dá para conferir tudo o que está escrito aqui no repositório.</p>

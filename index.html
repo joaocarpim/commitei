@@ -55,8 +55,7 @@
       </div>
       <div class="login-caixa">
         <button type="button" class="botao-login" id="entrar" hidden>Entrar com o GitHub para incluir repositórios privados</button>
-        <p class="login-nota" id="entrar-nota">Opcional. O commitei só consegue <b>ler</b> os repositórios que você escolher no GitHub, nunca alterar nada. O acesso vale para uma análise só e é invalidado quando ela termina. Repositórios privados aparecem como "privado-1", sem o nome real. <a href="./privacidade.html">Como tratamos os seus dados</a></p>
-        <p class="login-nota" id="entrar-amplo">Os repositórios da sua organização não aparecem e você não é administrador? <button type="button" class="link" data-acesso-amplo>Usar o acesso amplo</button></p>
+        <p class="login-nota" id="entrar-nota">Opcional, e inclui os repositórios da sua organização. O commitei só lê os commits, o acesso vale para uma análise só e a autorização é desfeita quando ela termina. Repositórios privados aparecem como "privado-1", sem o nome real. <a href="./privacidade.html">Como tratamos os seus dados</a></p>
         <p class="login-sessao" id="sessao" hidden>Entrou como <b id="sessao-nome"></b>. Seus repositórios privados entram na próxima análise, e depois dela o commitei sai da conta sozinho. <button type="button" class="link" id="sair">Sair agora</button></p>
       </div>
       <ul class="confianca">
@@ -306,7 +305,7 @@
   <p id="aviso-porque">O acesso que você deu é só de leitura e só nos repositórios que você escolheu. Mesmo assim, ele já cumpriu o papel: deixá-lo aberto depois da análise só daria a chance de alguém usar esta aba ou o navegador para ler o seu código.</p>
   <h3>O que ficou</h3>
   <p>Só o resultado na tela, com os repositórios privados como "privado-1". Nada foi guardado no servidor. Recarregar ou fechar a página também desfaz tudo. Para analisar de novo com os privados, você entra e autoriza outra vez.</p>
-  <p class="aviso-link">Para tirar o acesso do commitei de vez: <a href="https://github.com/settings/installations" target="_blank" rel="noopener">github.com/settings/installations</a></p>
+  <p class="aviso-link">Para tirar o acesso do commitei de vez: <a href="https://github.com/settings/applications" target="_blank" rel="noopener">github.com/settings/applications</a></p>
   <button type="button" class="botao grande" id="aviso-ok">Ver meu resultado</button>
 </dialog>
 <dialog class="aviso-seguranca painel-convite" id="painel-convite" aria-labelledby="pc-titulo">
@@ -323,7 +322,6 @@
   <p class="erro-campo" id="pc-erro" role="alert"></p>
   <div class="pc-acoes">
     <button type="button" class="botao grande" id="pc-entrar">Entrar com o GitHub e participar</button>
-    <p class="login-nota pc-amplo">A organização não instalou o commitei? <button type="button" class="link" data-acesso-amplo>Usar o acesso amplo</button></p>
     <button type="button" class="botao grande" id="pc-ver" disabled>Ver o duelo</button>
     <button type="button" class="botao-login" id="pc-meu" hidden>Ver o meu ano</button>
     <button type="button" class="botao-login" id="pc-copiar">Copiar link do convite</button>
@@ -332,29 +330,13 @@
   </div>
   <p class="login-nota">Entrar vale para uma análise só. Depois dela, o commitei desfaz a autorização no GitHub e não guarda nada além dos números do ano. Nomes de repositórios privados e mensagens de commit não saem do seu navegador. <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
 </dialog>
-<dialog class="aviso-seguranca" id="escolher-repos" aria-labelledby="er-titulo">
-  <div class="aviso-escudo" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="currentColor"/><path d="M24 16v10M24 32v1" fill="none" stroke="#14123a" stroke-width="4" stroke-linecap="round"/></svg></div>
-  <h2 id="er-titulo">Falta escolher os repositórios</h2>
-  <p>Você entrou, mas o commitei ainda não pode ler nenhum repositório: o app não foi instalado em nenhuma conta, ou a instalação na organização ainda espera aprovação. Por segurança, o acesso que acabou de ser criado já foi desfeito.</p>
-  <h3>O que acontece agora</h3>
-  <p>O GitHub mostra as suas contas: a pessoal e as organizações de que você participa. Escolha a <b>organização</b> (ou a sua conta) e depois "All repositories" ou só alguns. A permissão é só de leitura: o commitei não consegue criar, apagar ou alterar nada.</p>
-  <p>Se você não for administrador da organização, o GitHub manda um pedido de aprovação. Os repositórios dela só entram depois que um administrador aprovar.</p>
-  <p class="aviso-link">Para tirar o acesso depois: <a href="https://github.com/settings/installations" target="_blank" rel="noopener">github.com/settings/installations</a></p>
-  <h3>Não é administrador da organização?</h3>
-  <p>Você pode pedir a um administrador para instalar o commitei, ou usar o acesso amplo agora, que não depende de ninguém.</p>
-  <div class="pc-acoes">
-    <button type="button" class="botao grande" id="er-ir">Escolher os repositórios no GitHub</button>
-    <button type="button" class="botao-login" data-acesso-amplo>Usar o acesso amplo</button>
-    <button type="button" class="link" id="er-fechar">Agora não</button>
-  </div>
-</dialog>
 <dialog class="aviso-seguranca aviso-amplo" id="aviso-amplo" aria-labelledby="aa-titulo">
   <div class="aviso-escudo alerta" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M24 4 40 10v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="currentColor"/><path d="M24 16v10M24 32v1" fill="none" stroke="#14123a" stroke-width="4" stroke-linecap="round"/></svg></div>
-  <h2 id="aa-titulo">Acesso amplo: leia antes de entrar</h2>
-  <p>O acesso amplo funciona sem o administrador da organização, porque usa as suas próprias permissões no GitHub. Em troca, ele é maior do que o commitei precisa.</p>
+  <h2 id="aa-titulo">Antes de entrar com o GitHub</h2>
+  <p>O login usa as suas próprias permissões no GitHub, então os repositórios privados e os da sua organização entram sem precisar de administrador. Em troca, a permissão é maior do que o commitei precisa.</p>
   <h3>O que muda</h3>
   <ul>
-    <li>O GitHub vai pedir acesso de <b>leitura e escrita</b> a todos os repositórios que você vê, inclusive os da organização. O commitei só <b>lê</b> os commits.</li>
+    <li>O GitHub vai pedir acesso de <b>leitura e escrita</b> a todos os repositórios que você vê, inclusive os da sua organização. O commitei só <b>lê</b> os commits.</li>
     <li>Se a organização bloqueia esse tipo de acesso, os repositórios dela continuam de fora.</li>
   </ul>
   <h3>Como o commitei protege você</h3>
@@ -363,10 +345,9 @@
     <li>Quando a análise termina, ao recarregar ou ao fechar a aba, o commitei pede ao GitHub para <b>desfazer a autorização inteira</b>.</li>
     <li>Repositórios privados aparecem como "privado-1", e mensagens de commits privados não entram em cartão nenhum.</li>
   </ul>
-  <p>Se der para esperar, o mais seguro é pedir ao administrador para instalar o commitei, que pede só leitura.</p>
   <label class="aa-confirma"><input type="checkbox" id="aa-entendi"> Entendi que o GitHub vai pedir leitura e escrita, e que o commitei desfaz isso no fim da análise.</label>
   <div class="pc-acoes">
-    <button type="button" class="botao grande" id="aa-ir" disabled>Entrar com o acesso amplo</button>
+    <button type="button" class="botao grande" id="aa-ir" disabled>Entrar com o GitHub</button>
     <button type="button" class="link" id="aa-voltar">Voltar</button>
   </div>
   <p class="aviso-link"><a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
