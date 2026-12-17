@@ -29,7 +29,7 @@ async function revogar(token) {
   const segredo = process.env.GITHUB_CLIENT_SECRET;
   if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
   try {
-    const r = await fetch(`https://api.github.com/applications/${id}/token`, {
+    const r = await fetch(`https://api.github.com/applications/${id}/grant`, {
       method: "DELETE",
       headers: {
         accept: "application/vnd.github+json",

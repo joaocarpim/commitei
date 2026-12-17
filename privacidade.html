@@ -35,14 +35,14 @@
   <ul>
     <li><b>Permissão:</b> o commitei é um GitHub App com permissão só de leitura de conteúdo. Você escolhe no GitHub se ele vê todos os seus repositórios ou só alguns, e em organizações um administrador pode precisar aprovar.</li>
     <li><b>O acesso fica só na memória da página.</b> Ele não vai para localStorage, sessionStorage, cookie ou endereço, e não é guardado no servidor.</li>
-    <li><b>O acesso é desfeito sozinho</b> quando a análise termina, quando você recarrega a página ou quando fecha a aba. O commitei pede ao GitHub para invalidá-lo e mostra um aviso. Se algo falhar, ele expira sozinho em 8 horas.</li>
+    <li><b>O acesso é desfeito sozinho</b> quando a análise termina, quando você recarrega a página ou quando fecha a aba. O commitei pede ao GitHub para desfazer a autorização inteira, então no próximo login você autoriza de novo, e mostra um aviso. Se algo falhar, ele expira sozinho em 8 horas.</li>
     <li><b>Repositórios privados aparecem como "privado-1", "privado-2" etc.</b> O nome real não entra em nenhum cartão, vídeo ou link.</li>
     <li><b>Mensagens de commits privados não entram em cartão nenhum.</b> Os commits privados contam só nos números: total, horários, dias, sequência e linguagens.</li>
   </ul>
 
   <h2>Duelos e squads por convite</h2>
   <p>Quando alguém entra por um link de convite, o navegador dessa pessoa calcula o ano dela e envia ao servidor só isto: os números do ano e uma lista leve dos commits com data, hora, linhas alteradas, linguagens e repositório (privados como "privado-N"), sem mensagem. O servidor confere no GitHub que os números são mesmo daquela conta e invalida o acesso no mesmo passo.</p>
-  <p>Esses dados ficam guardados por até 30 dias. Quem criou o convite pode remover uma pessoa ou fechar o convite, o que apaga os dados de todo mundo na hora.</p>
+  <p>Esses dados ficam guardados por até 30 dias. Quem criou o convite pode remover uma pessoa ou fechar o convite. Fechar apaga na hora os dados de todo mundo no servidor e tudo o que o commitei guardou no navegador de quem fechou.</p>
 
   <h2>O que fica guardado e por quanto tempo</h2>
   <table>

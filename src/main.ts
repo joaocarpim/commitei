@@ -476,8 +476,8 @@ async function encerrarSessaoSegura(): Promise<void> {
   }
   const caixa = $('aviso-seguranca') as HTMLDialogElement;
   $('aviso-invalidado').textContent = confirmado
-    ? 'O GitHub confirmou: o acesso usado nesta análise já não vale mais.'
-    : 'Não consegui confirmar com o GitHub que o acesso foi invalidado. Por garantia, revogue o commitei no link abaixo.';
+    ? 'O GitHub confirmou: a autorização foi desfeita. Da próxima vez, você entra e autoriza de novo.'
+    : 'Não consegui confirmar com o GitHub que a autorização foi desfeita. Por garantia, revogue o commitei no link abaixo.';
   $('aviso-invalidado').classList.toggle('alerta', !confirmado);
   await new Promise<void>((ok) => {
     caixa.addEventListener('close', () => ok(), { once: true });
@@ -717,6 +717,20 @@ async function gerenciar(codigo: string, acao: 'remover' | 'fechar', usuario?: s
   if (!r.ok) throw new Error(corpo.erro || 'Não consegui fazer isso agora.');
 }
 
+// Apaga tudo o que o commitei deixou neste navegador, menos a preferência de som:
+// resultados guardados, chaves de convites, sessão e dados em memória.
+function limparTudoLocal(): void {
+  try { Object.keys(sessionStorage).filter((k) => k.startsWith('commitei:')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* sem armazenamento */ }
+  try { Object.keys(localStorage).filter((k) => k.startsWith('commitei:') && k !== 'commitei:mudo').forEach((k) => localStorage.removeItem(k)); } catch { /* sem armazenamento */ }
+  memoriaPrivada.clear();
+  publicados.clear();
+  membrosDoConvite = [];
+  conviteAtivo = null;
+  paraPublicar = null;
+  if (sessao) { const t = sessao.token; sessao = null; sair(); void invalidar(API, t); }
+  mostrarSessao();
+}
+
 const linkDoConvite = (codigo: string): string => `${window.location.origin}${window.location.pathname}?convite=${codigo}`;
 
 async function publicarNoConvite(c: string, token: string, pub: { stats: Stats; perfil: Perfil; commits: Commit[] }): Promise<{ ok: boolean; revogado: boolean; erro?: string }> {
@@ -844,13 +858,17 @@ function ligarConvites(): void {
     const codigo = caixa.dataset.codigo;
     const b = $('pc-fechar-convite') as HTMLButtonElement;
     if (!codigo) return;
-    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Toque de novo para apagar o convite e os números'; return; }
+    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Toque de novo para apagar o convite, os números e sair de tudo'; return; }
     b.disabled = true;
     try {
       await gerenciar(codigo, 'fechar');
-      guardarChave(codigo, null);
-      publicados.clear();
-      $('pc-membros').innerHTML = '<li class="pc-vazio">Convite fechado. Os números de todo mundo foram apagados e o link não funciona mais.</li>';
+      limparTudoLocal();
+      if (atual && atual.tipo !== 'perfil') atual = null;
+      $('pc-titulo').textContent = 'Convite apagado';
+      $('pc-texto').textContent = 'Você saiu de tudo.';
+      ($('pc-datas') as HTMLElement).hidden = true;
+      $('pc-dica-atualizar').hidden = true;
+      $('pc-membros').innerHTML = '<li class="pc-vazio pc-limpo">Os números de todo mundo foram apagados no servidor, o link não funciona mais e nada do commitei ficou neste navegador. O GitHub também já esqueceu a autorização: para usar os repositórios privados de novo, você entra e autoriza outra vez.</li>';
       ['pc-entrar', 'pc-ver', 'pc-copiar', 'pc-fechar-convite'].forEach((id) => { ($(id) as HTMLButtonElement).hidden = true; });
       $('pc-vagas').textContent = '';
       history.replaceState(null, '', window.location.pathname);

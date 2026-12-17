@@ -44,7 +44,7 @@ function ligarFetch() {
       const cmds = JSON.parse(String(init.body)) as (string | number)[][];
       return new Response(JSON.stringify(cmds.map((c) => ({ result: redis.executar(c) }))));
     }
-    if (u.includes('/applications/') && init.method === 'DELETE') {
+    if (u.endsWith('/applications/Iv23cliente/grant') && init.method === 'DELETE') {
       revogados.push((JSON.parse(String(init.body)) as { access_token: string }).access_token);
       return new Response(null, { status: 204 });
     }

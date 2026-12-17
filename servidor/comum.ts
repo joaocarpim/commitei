@@ -133,13 +133,15 @@ export function erroGithub(e: unknown): Response {
   return json({ erro: 'Falha ao falar com o GitHub.' }, 500);
 }
 
-// ---------- Login: invalidar o token de uma pessoa ----------
+// ---------- Login: desfazer a autorização de uma pessoa ----------
 export async function revogar(token: string): Promise<boolean> {
   const id = process.env.GITHUB_CLIENT_ID;
   const segredo = process.env.GITHUB_CLIENT_SECRET;
   if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
   try {
-    const r = await fetch(`https://api.github.com/applications/${id}/token`, {
+    // /grant desfaz a autorização inteira (todos os tokens da pessoa para o commitei): no próximo
+    // login o GitHub pede para autorizar de novo. É mais forte do que invalidar só este token.
+    const r = await fetch(`https://api.github.com/applications/${id}/grant`, {
       method: 'DELETE',
       headers: {
         accept: 'application/vnd.github+json',
