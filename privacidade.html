@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; script-src 'self'">
+<title>Privacidade · commitei</title>
+<meta name="description" content="O que o commitei lê, o que guarda, por quanto tempo e como tirar o acesso.">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/estilo-CGeCjp4l.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/estilo-Cb48bg4n.css">
+</head>
+<body class="pagina-texto">
+<header class="pt-topo">
+  <a class="pt-marca" href="./">commitei</a>
+  <a class="link" href="./">Voltar ao site</a>
+</header>
+<main class="pt-corpo">
+  <h1>Privacidade</h1>
+  <p class="pt-data">Atualizado em 17 de dezembro de 2026.</p>
+
+  <section class="pt-resumo" aria-labelledby="resumo">
+    <h2 id="resumo">O resumo</h2>
+    <ul>
+      <li>O commitei só lê o que já é público no GitHub. Não tem login e não pede acesso a nada.</li>
+      <li>Repositórios privados não entram, de ninguém.</li>
+      <li>O servidor guarda só um cache curto e quatro números para o ranking da comunidade.</li>
+    </ul>
+  </section>
+
+  <h2>O que é lido</h2>
+  <p>Quando você digita um @, o commitei busca na API pública do GitHub os commits públicos daquela conta no ano, o perfil e os repositórios públicos (nome, estrelas, linguagem e datas de criação e de atualização). A busca sai do seu navegador ou do servidor do commitei, na Vercel. Tudo isso qualquer pessoa já consegue ver no GitHub.</p>
+
+  <h2>O que fica guardado e por quanto tempo</h2>
+  <table>
+    <thead><tr><th scope="col">Onde</th><th scope="col">O quê</th><th scope="col">Por quanto tempo</th></tr></thead>
+    <tbody>
+      <tr><td>Servidor</td><td>Resultado de perfis públicos (cache)</td><td>6 horas</td></tr>
+      <tr><td>Servidor</td><td>Para o cartão da comunidade: o @ e quatro números públicos (total de commits, dias ativos, maior sequência e % de madrugada)</td><td>Cerca de 13 meses</td></tr>
+      <tr><td>Seu navegador</td><td>Resultados desta sessão, missões marcadas e a preferência de som</td><td>Até você limpar os dados do site</td></tr>
+    </tbody>
+  </table>
+  <p>O commitei não usa anúncios, rastreadores ou analytics, e não vende nem repassa dados.</p>
+
+  <h2>Quem participa</h2>
+  <ul>
+    <li><b>GitHub:</b> de onde vêm os dados públicos e onde fica o site (GitHub Pages).</li>
+    <li><b>Vercel:</b> onde roda o servidor do commitei.</li>
+    <li><b>Upstash:</b> o banco que guarda o cache e o ranking da comunidade.</li>
+  </ul>
+
+  <h2>Dúvidas ou pedido para apagar dados</h2>
+  <p>Abra uma issue em <a href="https://github.com/joaocarpim/commitei/issues">github.com/joaocarpim/commitei/issues</a>. O código é aberto, então dá para conferir tudo o que está escrito aqui no repositório.</p>
+</main>
+</body>
+</html>
