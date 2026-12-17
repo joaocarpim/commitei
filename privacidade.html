@@ -20,57 +20,32 @@
   <section class="pt-resumo" aria-labelledby="resumo">
     <h2 id="resumo">O resumo</h2>
     <ul>
-      <li>Sem login, o commitei só lê o que já é público no seu GitHub.</li>
-      <li>Com login, ele lê os commits dos seus repositórios, inclusive os da organização, e a autorização é desfeita quando a análise termina.</li>
-      <li>Nomes de repositórios privados e mensagens de commits privados não aparecem nos cartões e nunca saem do seu navegador.</li>
-      <li>O servidor guarda só números do ano, e convites somem em até 30 dias.</li>
+      <li>O commitei só lê o que já é público no GitHub. Não tem login e não pede acesso a nada.</li>
+      <li>Repositórios privados não entram, de ninguém.</li>
+      <li>O servidor guarda só um cache curto e quatro números para o ranking da comunidade.</li>
     </ul>
   </section>
 
-  <h2>Sem login</h2>
-  <p>Quando você digita um @, o commitei busca na API pública do GitHub os commits públicos daquela conta no ano, o perfil e os repositórios públicos. A busca sai do seu navegador ou do servidor do commitei, na Vercel. O servidor guarda o resultado por 6 horas para não repetir a busca para todo mundo.</p>
-
-  <h2>Com login</h2>
-  <p>O login é opcional e serve para incluir repositórios privados, inclusive os da sua organização.</p>
-  <ul>
-    <li><b>Permissão:</b> o login usa as suas próprias permissões. Por isso os repositórios da organização entram sem precisar de administrador, mas o GitHub só oferece esse acesso como <b>leitura e escrita</b>. O commitei só lê os commits, e o site avisa e pede confirmação antes de entrar. Se a organização bloqueia esse tipo de app, os repositórios dela ficam de fora.</li>
-    <li><b>O acesso fica só na memória da página.</b> Ele não vai para localStorage, sessionStorage, cookie ou endereço, e não é guardado no servidor.</li>
-    <li><b>A autorização é desfeita sozinha</b> quando a análise termina, quando você recarrega a página ou quando fecha a aba. O commitei pede ao GitHub para desfazer a autorização inteira, então no próximo login você autoriza de novo, e mostra um aviso.</li>
-    <li><b>Repositórios privados aparecem como "privado-1", "privado-2" etc.</b> O nome real não entra em nenhum cartão, vídeo ou link.</li>
-    <li><b>Mensagens de commits privados não entram em cartão nenhum.</b> Os commits privados contam só nos números: total, horários, dias, sequência e linguagens.</li>
-  </ul>
-
-  <h2>Importar do seu computador</h2>
-  <p>Sem login, dá para rodar um comando no terminal, na pasta onde ficam os seus repositórios clonados. Ele gera um arquivo com a data, a hora, as linhas e o tipo de arquivo de cada commit, sem mensagens e sem código. O site lê esse arquivo no seu navegador: ele não vai para o servidor, e as pastas viram "privado-1", "privado-2" etc. Esse caminho não pede permissão a ninguém, nem ao GitHub nem à sua organização.</p>
-  <p>Se você usar o arquivo para entrar num convite, só os números do ano vão para o servidor, como no login, marcados como "do computador, não verificado", porque não dá para confirmar de quem são.</p>
-
-  <h2>Duelos e squads por convite</h2>
-  <p>Quando alguém entra por um link de convite, o navegador dessa pessoa calcula o ano dela e envia ao servidor só isto: os números do ano e uma lista leve dos commits com data, hora, linhas alteradas, linguagens e repositório (privados como "privado-N"), sem mensagem. O servidor confere no GitHub que os números são mesmo daquela conta e invalida o acesso no mesmo passo.</p>
-  <p>Esses dados ficam guardados por até 30 dias. Quem criou o convite pode remover uma pessoa ou fechar o convite. Fechar apaga na hora os dados de todo mundo no servidor e tudo o que o commitei guardou no navegador de quem fechou.</p>
+  <h2>O que é lido</h2>
+  <p>Quando você digita um @, o commitei busca na API pública do GitHub os commits públicos daquela conta no ano, o perfil e os repositórios públicos (nome, estrelas, linguagem e datas de criação e de atualização). A busca sai do seu navegador ou do servidor do commitei, na Vercel. Tudo isso qualquer pessoa já consegue ver no GitHub.</p>
 
   <h2>O que fica guardado e por quanto tempo</h2>
   <table>
     <thead><tr><th scope="col">Onde</th><th scope="col">O quê</th><th scope="col">Por quanto tempo</th></tr></thead>
     <tbody>
       <tr><td>Servidor</td><td>Resultado de perfis públicos (cache)</td><td>6 horas</td></tr>
-      <tr><td>Servidor</td><td>Números de duelos e squads por convite</td><td>Até 30 dias, ou até o convite ser fechado</td></tr>
       <tr><td>Servidor</td><td>Para o cartão da comunidade: o @ e quatro números públicos (total de commits, dias ativos, maior sequência e % de madrugada)</td><td>Cerca de 13 meses</td></tr>
-      <tr><td>Seu navegador</td><td>Resultados de perfis públicos desta sessão, missões marcadas, preferência de som e a chave dos convites que você criou</td><td>Até você limpar os dados do site</td></tr>
-      <tr><td>Servidor</td><td>Um código embaralhado do seu endereço de internet (não o endereço em si), para limitar abusos nos convites</td><td>1 hora</td></tr>
-      <tr><td>Servidor</td><td>Cookies de login, só para confirmar que o retorno do GitHub é seu</td><td>10 minutos</td></tr>
+      <tr><td>Seu navegador</td><td>Resultados desta sessão, missões marcadas e a preferência de som</td><td>Até você limpar os dados do site</td></tr>
     </tbody>
   </table>
   <p>O commitei não usa anúncios, rastreadores ou analytics, e não vende nem repassa dados.</p>
 
   <h2>Quem participa</h2>
   <ul>
-    <li><b>GitHub:</b> de onde vêm os dados e onde fica o site (GitHub Pages).</li>
+    <li><b>GitHub:</b> de onde vêm os dados públicos e onde fica o site (GitHub Pages).</li>
     <li><b>Vercel:</b> onde roda o servidor do commitei.</li>
-    <li><b>Upstash:</b> o banco que guarda o cache, os convites e o ranking da comunidade.</li>
+    <li><b>Upstash:</b> o banco que guarda o cache e o ranking da comunidade.</li>
   </ul>
-
-  <h2>Como tirar o acesso</h2>
-  <p>O commitei já desfaz a autorização no fim de cada análise. Para conferir ou revogar manualmente, abra <a href="https://github.com/settings/applications">github.com/settings/applications</a>.</p>
 
   <h2>Dúvidas ou pedido para apagar dados</h2>
   <p>Abra uma issue em <a href="https://github.com/joaocarpim/commitei/issues">github.com/joaocarpim/commitei/issues</a>. O código é aberto, então dá para conferir tudo o que está escrito aqui no repositório.</p>

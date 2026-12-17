@@ -213,7 +213,7 @@ function usuarioValido(texto) {
   const u = texto.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\/.*$/, "");
   return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(u) ? u : null;
 }
-function itemParaCommit(item, nomeDoRepo) {
+function itemParaCommit(item) {
   if (item.parents.length > 1) return null;
   const iso = item.commit.author.date;
   const relogio = iso.slice(0, 19);
@@ -227,54 +227,35 @@ function itemParaCommit(item, nomeDoRepo) {
     add: 0,
     del: 0,
     idiomas: {},
-    repo: nomeDoRepo ?? item.repository.full_name
+    repo: item.repository.full_name
   };
 }
 var ClienteGithub = class {
   constructor(buscar = (...a) => fetch(...a), aoEsperar = () => {
-  }, dormir = esperar, token = null) {
+  }, dormir = esperar) {
     this.buscar = buscar;
     this.aoEsperar = aoEsperar;
     this.dormir = dormir;
-    this.token = token;
   }
   buscar;
   aoEsperar;
   dormir;
-  token;
   ultimaBusca = 0;
-  // Repositórios privados entram nas contas com um apelido ("privado-1"): o nome real nunca vai para os cartões.
-  apelidos = /* @__PURE__ */ new Map();
-  reais = /* @__PURE__ */ new Map();
-  apelidar(item) {
-    const real = item.repository.full_name;
-    if (!item.repository.private) return real;
-    let a = this.apelidos.get(real);
-    if (!a) {
-      a = `privado-${this.apelidos.size + 1}`;
-      this.apelidos.set(real, a);
-      this.reais.set(a, real);
-    }
-    return a;
-  }
   async pedir(caminho, sinal) {
     for (let tentativa = 0; tentativa < 5; tentativa++) {
       if (caminho.startsWith("/search/")) {
-        const espera = this.ultimaBusca + (this.token ? 2100 : 1500) - Date.now();
+        const espera = this.ultimaBusca + 1500 - Date.now();
         if (espera > 0) await this.dormir(espera, sinal);
         this.ultimaBusca = Date.now();
       }
       let r;
       try {
-        const headers = { Accept: "application/vnd.github+json" };
-        if (this.token) headers.Authorization = `Bearer ${this.token}`;
-        r = await this.buscar(API + caminho, { headers, signal: sinal });
+        r = await this.buscar(API + caminho, { headers: { Accept: "application/vnd.github+json" }, signal: sinal });
       } catch (e) {
         if (e.name === "AbortError") throw e;
         throw new ErroGithub("N\xE3o consegui falar com o GitHub. Confira a sua conex\xE3o.", "rede");
       }
       if (r.ok) return await r.json();
-      if (r.status === 401 && this.token) throw new ErroGithub("A sua sess\xE3o do GitHub expirou. Entre de novo.", "sessao");
       if (r.status === 404 || r.status === 422) throw new ErroGithub("nao-encontrado", "nao-encontrado");
       const restante = r.headers.get("x-ratelimit-remaining");
       const reset = Number(r.headers.get("x-ratelimit-reset"));
@@ -295,7 +276,7 @@ var ClienteGithub = class {
     }
     throw new ErroGithub("O GitHub continuou recusando as consultas. Tente de novo em alguns minutos.", "limite");
   }
-  async perfil(usuario, sinal, proprio = false) {
+  async perfil(usuario, sinal) {
     let u;
     try {
       u = await this.pedir(`/users/${encodeURIComponent(usuario)}`, sinal);
@@ -305,10 +286,7 @@ var ClienteGithub = class {
     }
     let repos = [];
     try {
-      repos = await this.pedir(
-        proprio && this.token ? "/user/repos?per_page=100&sort=pushed&affiliation=owner" : `/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`,
-        sinal
-      );
+      repos = await this.pedir(`/users/${encodeURIComponent(u.login)}/repos?per_page=100&sort=pushed&type=owner`, sinal);
     } catch (e) {
       if (e.name === "AbortError") throw e;
     }
@@ -316,7 +294,7 @@ var ClienteGithub = class {
     return { perfil: { usuario: u.login, nome: u.name || u.login, avatar: u.avatar_url, estrelas }, repos };
   }
   async commits(usuario, ano, aoProgresso = () => {
-  }, sinal, privados = false) {
+  }, sinal) {
     const porHash = /* @__PURE__ */ new Map();
     let fim = `${ano}-12-31`;
     let total = 0;
@@ -325,7 +303,7 @@ var ClienteGithub = class {
       let pagina = 1;
       let cheia = false;
       for (; pagina <= 10; pagina++) {
-        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}${privados && this.token ? "" : this.token ? " is:public" : ""}`);
+        const q = encodeURIComponent(`author:${usuario} author-date:${ano}-01-01..${fim}`);
         let r;
         try {
           r = await this.pedir(`/search/commits?q=${q}&sort=author-date&order=desc&per_page=100&page=${pagina}`, sinal);
@@ -335,7 +313,7 @@ var ClienteGithub = class {
         }
         if (rodada === 0 && pagina === 1) total = r.total_count;
         for (const item of r.items) {
-          const c = itemParaCommit(item, this.apelidar(item));
+          const c = itemParaCommit(item);
           if (c && c.data.startsWith(`${ano}-`)) porHash.set(c.hash, c);
           const d = item.commit.author.date.slice(0, 10);
           if (!maisAntiga || d < maisAntiga) maisAntiga = d;
@@ -354,19 +332,18 @@ var ClienteGithub = class {
     const conhecidas = new Map(repos.map((r) => [r.full_name.toLowerCase(), r.language]));
     const contagem = /* @__PURE__ */ new Map();
     for (const c of commits) contagem.set(c.repo, (contagem.get(c.repo) || 0) + 1);
-    const faltam = [...contagem.entries()].filter(([nome]) => !conhecidas.has((this.reais.get(nome) ?? nome).toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const faltam = [...contagem.entries()].filter(([nome]) => !conhecidas.has(nome.toLowerCase())).sort((a, b) => b[1] - a[1]).slice(0, 6);
     for (const [nome] of faltam) {
       try {
-        const real = this.reais.get(nome) ?? nome;
-        const r = await this.pedir(`/repos/${real}`, sinal);
-        conhecidas.set(real.toLowerCase(), r.language);
+        const r = await this.pedir(`/repos/${nome}`, sinal);
+        conhecidas.set(nome.toLowerCase(), r.language);
       } catch (e) {
         if (e.name === "AbortError") throw e;
-        conhecidas.set((this.reais.get(nome) ?? nome).toLowerCase(), null);
+        conhecidas.set(nome.toLowerCase(), null);
       }
     }
     for (const c of commits) {
-      const lang = conhecidas.get((this.reais.get(c.repo) ?? c.repo).toLowerCase());
+      const lang = conhecidas.get(c.repo.toLowerCase());
       if (lang) c.idiomas = { [lang]: 1 };
     }
   }
@@ -387,8 +364,8 @@ function pascoa(ano) {
   const l = (32 + 2 * e + 2 * i - h - k) % 7;
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
   const mes = Math.floor((h + l - 7 * m + 114) / 31);
-  const dia2 = (h + l - 7 * m + 114) % 31 + 1;
-  return Date.UTC(ano, mes - 1, dia2);
+  const dia3 = (h + l - 7 * m + 114) % 31 + 1;
+  return Date.UTC(ano, mes - 1, dia3);
 }
 function feriados(ano) {
   const p = pascoa(ano);
@@ -680,6 +657,146 @@ function calcular(commits, { ano, nome = "", usuario = "", fonte = "log", estrel
   return { ...s, persona: arquetipo(s) };
 }
 
+// src/core/projetos.ts
+var MESES2 = ["janeiro", "fevereiro", "mar\xE7o", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+var curto = (nome) => nome.split("/").pop() || nome;
+var dataBR = (iso) => `${Number(iso.slice(8, 10))} de ${MESES2[Number(iso.slice(5, 7)) - 1]}`;
+var dia2 = (iso) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 864e5;
+var pct = (v) => `${Math.round(v * 100)}%`;
+var CORRECAO = /\b(fix|fixes|fixed|hotfix|bug|bugfix|corrig|correç|conserta|arrum|ajuste urgente|revert)/i;
+var plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+function agrupar(commits, repos) {
+  const mapa = /* @__PURE__ */ new Map();
+  for (const c of commits) {
+    const l = mapa.get(c.repo) ?? [];
+    l.push(c);
+    mapa.set(c.repo, l);
+  }
+  return [...mapa.entries()].map(([nome, lista]) => {
+    const ordem = [...lista].sort((a, b) => a.relogio < b.relogio ? -1 : 1);
+    const dias = [...new Set(ordem.map((c) => c.data))];
+    const idiomas = /* @__PURE__ */ new Map();
+    ordem.forEach((c) => Object.entries(c.idiomas).forEach(([k, v]) => idiomas.set(k, (idiomas.get(k) || 0) + (v || 1))));
+    const principal = [...idiomas.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? repos.get(nome.toLowerCase())?.linguagem ?? null;
+    return {
+      nome,
+      commits: ordem,
+      dias,
+      primeiro: ordem[0].data,
+      ultimo: ordem[ordem.length - 1].data,
+      fix: ordem.filter((c) => CORRECAO.test(c.msg)).length,
+      noite: ordem.filter((c) => c.hora < 6).length,
+      linguagem: principal
+    };
+  });
+}
+function analisarProjetos(commits, lista, ano, hoje) {
+  const repos = new Map(lista.map((r) => [r.nome.toLowerCase(), r]));
+  const ref = hoje.slice(0, 4) === String(ano) ? hoje : `${ano}-12-31`;
+  const grupos = agrupar(commits, repos).filter((g) => !repos.get(g.nome.toLowerCase())?.fork);
+  const info = (g) => repos.get(g.nome.toLowerCase());
+  const usados = /* @__PURE__ */ new Set();
+  const escolher = (candidatos, nota, montar) => {
+    const g = candidatos.filter((x) => !usados.has(x.nome)).sort((a, b) => nota(b) - nota(a))[0];
+    if (!g) return null;
+    usados.add(g.nome);
+    return montar(g);
+  };
+  const obraPrima = escolher(grupos, (g) => g.commits.length + g.dias.length * 2 + (info(g)?.estrelas || 0) * 3, (g) => {
+    const estrelas = info(g)?.estrelas || 0;
+    const meses = `${MESES2[Number(g.primeiro.slice(5, 7)) - 1]} a ${MESES2[Number(g.ultimo.slice(5, 7)) - 1]}`;
+    return {
+      nome: curto(g.nome),
+      fato: `${plural(g.commits.length, "commit", "commits")} em ${plural(g.dias.length, "dia", "dias")}`,
+      detalhe: g.primeiro.slice(5, 7) === g.ultimo.slice(5, 7) ? `Tudo em ${MESES2[Number(g.primeiro.slice(5, 7)) - 1]}. Intensidade de quem tinha prazo.` : `De ${meses}. ${estrelas >= 10 ? `E ainda levou ${plural(estrelas, "estrela", "estrelas")}.` : "O projeto que n\xE3o te deixou em paz."}`,
+      estrelas,
+      commits: g.commits.length,
+      linguagem: g.linguagem
+    };
+  });
+  const abandonado = escolher(
+    grupos.filter((g) => {
+      const criado = info(g)?.criado;
+      return Boolean(criado && criado.startsWith(String(ano))) && g.commits.length <= 6 && dia2(g.ultimo) - dia2(g.primeiro) <= 7 && dia2(ref) - dia2(g.ultimo) >= 30;
+    }),
+    (g) => dia2(ref) - dia2(g.ultimo),
+    (g) => ({
+      nome: curto(g.nome),
+      fato: `Criado em ${dataBR(info(g).criado)}`,
+      detalhe: `${plural(g.commits.length, "commit", "commits")} em ${plural(dia2(g.ultimo) - dia2(g.primeiro) + 1, "dia", "dias")} e depois sil\xEAncio total. Algu\xE9m come\xE7ou e abandonou.`
+    })
+  );
+  const obraParada = escolher(
+    grupos.filter((g) => g.commits.length >= 5 && dia2(ref) - dia2(g.ultimo) >= 75),
+    (g) => (dia2(ref) - dia2(g.ultimo)) * Math.log2(g.commits.length + 1),
+    (g) => ({
+      nome: curto(g.nome),
+      fato: `\xDAltimo commit em ${dataBR(g.ultimo)}`,
+      detalhe: `${plural(g.commits.length, "commit", "commits")} e depois ${plural(dia2(ref) - dia2(g.ultimo), "dia", "dias")} sem ningu\xE9m passar l\xE1. Placa na porta: obra embargada.`
+    })
+  );
+  const pausa = (g) => {
+    let maior = 0;
+    let volta = g.dias[0];
+    g.dias.slice(1).forEach((d, i) => {
+      const p = dia2(d) - dia2(g.dias[i]);
+      if (p > maior) {
+        maior = p;
+        volta = d;
+      }
+    });
+    return { dias: maior, volta };
+  };
+  const fenix = escolher(
+    grupos.filter((g) => g.dias.length >= 4 && pausa(g).dias >= 45),
+    (g) => pausa(g).dias,
+    (g) => ({ nome: curto(g.nome), fato: `${pausa(g).dias} dias parado`, detalhe: `Voltou das cinzas em ${dataBR(pausa(g).volta)}. Ningu\xE9m esperava, nem o pr\xF3prio reposit\xF3rio.` })
+  );
+  const bombeiro = escolher(
+    grupos.filter((g) => g.commits.length >= 5 && g.fix / g.commits.length >= 0.3),
+    (g) => g.fix / g.commits.length,
+    (g) => ({ nome: curto(g.nome), fato: `${pct(g.fix / g.commits.length)} dos commits s\xE3o corre\xE7\xE3o`, detalhe: "Ali n\xE3o se desenvolve, se apaga inc\xEAndio. Traga o extintor." })
+  );
+  const coruja = escolher(
+    grupos.filter((g) => g.commits.length >= 5 && g.noite / g.commits.length >= 0.25),
+    (g) => g.noite / g.commits.length,
+    (g) => ({ nome: curto(g.nome), fato: `${pct(g.noite / g.commits.length)} dos commits antes das 6h`, detalhe: "Esse projeto s\xF3 anda quando a casa dorme." })
+  );
+  const mortos = lista.filter((r) => !r.fork && r.ultimoPush && dia2(ref) - dia2(r.ultimoPush) > 365);
+  const maisAntigo = mortos.sort((a, b) => a.ultimoPush < b.ultimoPush ? -1 : 1)[0];
+  const cemiterio = mortos.length >= 2 ? { quantos: mortos.length, maisAntigo: maisAntigo ? curto(maisAntigo.nome) : null, anos: maisAntigo ? Math.floor((dia2(ref) - dia2(maisAntigo.ultimoPush)) / 365) : 0 } : null;
+  const porLingua = /* @__PURE__ */ new Map();
+  for (const g of grupos) {
+    if (!g.linguagem) continue;
+    const l = porLingua.get(g.linguagem) ?? { n: 0, fix: 0, ultimo: g.ultimo, primeiro: g.primeiro };
+    l.n += g.commits.length;
+    l.fix += g.fix;
+    if (g.ultimo > l.ultimo) l.ultimo = g.ultimo;
+    if (g.primeiro < l.primeiro) l.primeiro = g.primeiro;
+    porLingua.set(g.linguagem, l);
+  }
+  const linguas = [...porLingua.entries()];
+  const totalCommits = Math.max(1, linguas.reduce((a, [, l]) => a + l.n, 0));
+  const amor = linguas.sort((a, b) => b[1].n - a[1].n)[0];
+  const stackAmor = amor ? { nome: amor[0], fato: `${pct(amor[1].n / totalCommits)} dos commits`, detalhe: amor[1].n / totalCommits >= 0.7 ? "Monogamia de stack. Nem olha para os lados." : "O porto seguro de todo dia." } : null;
+  const dor = linguas.filter(([nome, l]) => nome !== amor?.[0] && l.n >= 5).sort((a, b) => b[1].fix / b[1].n - a[1].fix / a[1].n)[0];
+  const stackDor = dor && dor[1].fix / dor[1].n >= 0.2 ? { nome: dor[0], fato: `${pct(dor[1].fix / dor[1].n)} dos commits consertando algo`, detalhe: "Rela\xE7\xE3o complicada. Toda vez que mexe, quebra alguma coisa." } : null;
+  const esquecida = linguas.filter(([nome, l]) => nome !== amor?.[0] && nome !== dor?.[0] && l.n >= 3 && dia2(ref) - dia2(l.ultimo) >= 120).sort((a, b) => b[1].n - a[1].n)[0];
+  const stackEsquecida = esquecida ? { nome: esquecida[0], fato: `\xDAltimo commit em ${dataBR(esquecida[1].ultimo)}`, detalhe: "Foi bom enquanto durou. Ela ainda manda lembran\xE7as." } : null;
+  return { obraPrima, obraParada, abandonado, fenix, bombeiro, coruja, cemiterio, stackAmor, stackDor, stackEsquecida };
+}
+function reposDaApi(lista) {
+  return lista.map((r) => ({
+    nome: r.full_name,
+    linguagem: r.language,
+    estrelas: r.stargazers_count || 0,
+    fork: Boolean(r.fork),
+    criado: r.created_at?.slice(0, 10) ?? null,
+    ultimoPush: r.pushed_at?.slice(0, 10) ?? null,
+    arquivado: Boolean(r.archived)
+  }));
+}
+
 // servidor/comum.ts
 var SITE = process.env.COMMITEI_SITE_URL || "https://joaocarpim.github.io/commitei/";
 function anoPadrao() {
@@ -736,7 +853,7 @@ async function fotoBase64(url) {
   }
 }
 async function obterPerfil(usuario, ano) {
-  const chave = `perfil:${usuario.toLowerCase()}:${ano}`;
+  const chave = `perfil:v2:${usuario.toLowerCase()}:${ano}`;
   const local = memoria.get(chave);
   if (local && Date.now() - local.quando < SEIS_HORAS) return local.valor;
   const salvo = await redis([["GET", chave]]);
@@ -750,12 +867,12 @@ async function obterPerfil(usuario, ano) {
   const [commits, foto] = await Promise.all([c.commits(perfil.usuario, ano), fotoBase64(perfil.avatar)]);
   if (commits.length) await c.linguagens(commits, repos);
   const stats = calcular(commits, { ano, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: "github", estrelas: perfil.estrelas });
+  stats.projetos = analisarProjetos(commits, reposDaApi(repos), ano, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
   const valor = { stats, perfil, foto };
   memoria.set(chave, { quando: Date.now(), valor });
   await redis([["SET", chave, JSON.stringify(valor), "EX", 21600]]);
   return valor;
 }
-var TRINTA_DIAS = 30 * 24 * 3600;
 
 // servidor/png.ts
 import { Resvg } from "@resvg/resvg-js";

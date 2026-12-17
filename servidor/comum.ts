@@ -1,4 +1,5 @@
 import { calcular } from '../src/core/stats';
+import { analisarProjetos, reposDaApi } from '../src/core/projetos';
 import { ClienteGithub, ErroGithub, usuarioValido, type Perfil } from '../src/dados/github';
 import type { Comunidade, Stats } from '../src/core/tipos';
 
@@ -83,7 +84,7 @@ async function fotoBase64(url: string): Promise<string | null> {
 }
 
 export async function obterPerfil(usuario: string, ano: number): Promise<Carregado> {
-  const chave = `perfil:${usuario.toLowerCase()}:${ano}`;
+  const chave = `perfil:v2:${usuario.toLowerCase()}:${ano}`;
   const local = memoria.get(chave);
   if (local && Date.now() - local.quando < SEIS_HORAS) return local.valor;
   const salvo = await redis<string | null>([['GET', chave]]);
@@ -97,6 +98,7 @@ export async function obterPerfil(usuario: string, ano: number): Promise<Carrega
   const [commits, foto] = await Promise.all([c.commits(perfil.usuario, ano), fotoBase64(perfil.avatar)]);
   if (commits.length) await c.linguagens(commits, repos);
   const stats = calcular(commits, { ano, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github', estrelas: perfil.estrelas });
+  stats.projetos = analisarProjetos(commits, reposDaApi(repos), ano, new Date().toISOString().slice(0, 10));
   const valor: Carregado = { stats, perfil, foto };
   memoria.set(chave, { quando: Date.now(), valor });
   await redis([['SET', chave, JSON.stringify(valor), 'EX', 21600]]);
@@ -131,66 +133,4 @@ export async function comunidade(s: Stats): Promise<Comunidade | null> {
 export function erroGithub(e: unknown): Response {
   if (e instanceof ErroGithub) return json({ erro: e.message, tipo: e.tipo }, e.tipo === 'nao-encontrado' ? 404 : 503);
   return json({ erro: 'Falha ao falar com o GitHub.' }, 500);
-}
-
-// ---------- Login: dois apps ----------
-// Padrão: GitHub App só leitura (GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET), tokens "ghu_".
-// Modo amplo, opcional: OAuth App com escopo repo (GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET),
-// tokens "gho_". Serve para quem precisa de repositórios de uma organização que ainda não instalou o app.
-export type Modo = 'app' | 'amplo';
-
-export function credenciais(modo: Modo): { id: string; segredo: string } | null {
-  const id = modo === 'amplo' ? process.env.GITHUB_OAUTH_CLIENT_ID : process.env.GITHUB_CLIENT_ID;
-  const segredo = modo === 'amplo' ? process.env.GITHUB_OAUTH_CLIENT_SECRET : process.env.GITHUB_CLIENT_SECRET;
-  return id && segredo ? { id, segredo } : null;
-}
-
-async function apagarAutorizacao(c: { id: string; segredo: string }, token: string): Promise<number> {
-  // /grant desfaz a autorização inteira (todos os tokens da pessoa para aquele app): no próximo
-  // login o GitHub pede para autorizar de novo. É mais forte do que invalidar só este token.
-  const r = await fetch(`https://api.github.com/applications/${c.id}/grant`, {
-    method: 'DELETE',
-    headers: {
-      accept: 'application/vnd.github+json',
-      authorization: `Basic ${btoa(`${c.id}:${c.segredo}`)}`,
-      'content-type': 'application/json',
-      'user-agent': 'commitei',
-    },
-    body: JSON.stringify({ access_token: token }),
-  });
-  return r.status;
-}
-
-// ---------- Login: desfazer a autorização de uma pessoa ----------
-export async function revogar(token: string): Promise<boolean> {
-  if (!/^[\w-]{20,255}$/.test(token)) return false;
-  // O prefixo diz de qual app é o token; sem prefixo conhecido, tenta os dois.
-  const ordem: Modo[] = token.startsWith('gho_') ? ['amplo'] : token.startsWith('ghu_') ? ['app'] : ['app', 'amplo'];
-  try {
-    for (const modo of ordem) {
-      const c = credenciais(modo);
-      if (!c) continue;
-      const status = await apagarAutorizacao(c, token);
-      // 204: desfeito. 404 só conta como seguro quando o app é com certeza o dono do token.
-      if (status === 204 || (status === 404 && ordem.length === 1)) return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export const CODIGO_CONVITE = /^[a-z0-9]{10}$/;
-export const TRINTA_DIAS = 30 * 24 * 3600;
-
-// ---------- Limite de uso por endereço (contra abuso do plano grátis) ----------
-// Conta pedidos por IP numa janela. Sem Redis, não limita. Guarda só um hash do IP, por pouco tempo.
-export async function limitar(req: Request, nome: string, maximo: number, janelaSeg: number): Promise<boolean> {
-  if (!temRedis) return true;
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('x-real-ip') || 'desconhecido';
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`commitei:${ip}`));
-  const id = [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
-  const chave = `limite:${nome}:${id}`;
-  const r = await redis<number>([['INCR', chave], ['EXPIRE', chave, janelaSeg, 'NX']]);
-  return !r || Number(r[0]) <= maximo;
 }

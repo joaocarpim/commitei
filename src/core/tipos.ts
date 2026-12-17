@@ -75,6 +75,29 @@ export interface Stats {
   tipos: { criou: number; corrigiu: number; ajustou: number; outros: number };
   maiorCommit: { linhas: number; data: string } | null;
   persona: Persona;
+  /** Leitura dos projetos públicos do ano (precisa da lista de repositórios). */
+  projetos?: Projetos;
+}
+
+export interface ProjetoDestaque {
+  nome: string;
+  /** Linha principal, curta. */
+  fato: string;
+  /** Detalhe, com o humor. */
+  detalhe: string;
+}
+
+export interface Projetos {
+  obraPrima: (ProjetoDestaque & { estrelas: number; commits: number; linguagem: string | null }) | null;
+  obraParada: ProjetoDestaque | null;
+  abandonado: ProjetoDestaque | null;
+  fenix: ProjetoDestaque | null;
+  bombeiro: ProjetoDestaque | null;
+  coruja: ProjetoDestaque | null;
+  cemiterio: { quantos: number; maisAntigo: string | null; anos: number } | null;
+  stackAmor: ProjetoDestaque | null;
+  stackDor: ProjetoDestaque | null;
+  stackEsquecida: ProjetoDestaque | null;
 }
 
 export interface Resumo {

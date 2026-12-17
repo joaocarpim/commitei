@@ -79,3 +79,19 @@ export function commitsDeDemonstracao(ano = 2026): Commit[] {
   }
   return commits.sort((a, b) => (a.relogio < b.relogio ? -1 : 1));
 }
+
+// Leitura de projetos inventada para o exemplo (os commits do exemplo não têm projeto abandonado).
+export function projetosDeDemonstracao(): import('./tipos').Projetos {
+  return {
+    obraPrima: { nome: 'api-core', fato: '612 commits em 148 dias', detalhe: 'De janeiro a dezembro. E ainda levou 31 estrelas.', estrelas: 31, commits: 612, linguagem: 'TypeScript' },
+    obraParada: { nome: 'app-mobile', fato: 'Último commit em 14 de junho', detalhe: '87 commits e depois 186 dias sem ninguém passar lá. Placa na porta: obra embargada.' },
+    abandonado: { nome: 'meu-saas-milionario', fato: 'Criado em 2 de março', detalhe: '4 commits em 2 dias e depois silêncio total. Alguém começou e abandonou.' },
+    fenix: { nome: 'infra', fato: '97 dias parado', detalhe: 'Voltou das cinzas em 9 de setembro. Ninguém esperava, nem o próprio repositório.' },
+    bombeiro: { nome: 'painel-web', fato: '41% dos commits são correção', detalhe: 'Ali não se desenvolve, se apaga incêndio. Traga o extintor.' },
+    coruja: null,
+    cemiterio: { quantos: 9, maisAntigo: 'todo-list-react', anos: 4 },
+    stackAmor: { nome: 'TypeScript', fato: '64% dos commits', detalhe: 'O porto seguro de todo dia.' },
+    stackDor: { nome: 'CSS', fato: '38% dos commits consertando algo', detalhe: 'Relação complicada. Toda vez que mexe, quebra alguma coisa.' },
+    stackEsquecida: { nome: 'Python', fato: 'Último commit em 3 de abril', detalhe: 'Foi bom enquanto durou. Ela ainda manda lembranças.' },
+  };
+}

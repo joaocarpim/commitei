@@ -231,7 +231,7 @@ export function cenaPerfil(s: Stats, img: HTMLImageElement | null, trilha: Compo
   };
 }
 
-export function cenaVersus(a: Stats, b: Stats, imgA: HTMLImageElement | null, imgB: HTMLImageElement | null): Cena {
+function cenaPlacarVersus(a: Stats, b: Stats, imgA: HTMLImageElement | null, imgB: HTMLImageElement | null): Cena {
   const p = placar(a, b);
   const confeteLista = criarConfetes(a.total * 13 + b.total);
   const passo = 430;
@@ -544,7 +544,7 @@ function fumaca(g: CanvasRenderingContext2D, x: number, y: number, t: number, se
   g.globalAlpha = 1;
 }
 
-function cenaFoguetes(membros: MembroCena[]): Cena {
+function cenaFoguetes(membros: MembroCena[], { titulo = 'Corrida espacial do time', empate = false } = {}): Cena {
   const n = membros.length;
   const cores = [C.ouro, C.rosa, C.verde, '#FF6A2B', C.branco];
   // Quem fica sem combustível primeiro é o último lugar; o campeão nunca apaga.
@@ -552,7 +552,8 @@ function cenaFoguetes(membros: MembroCena[]): Cena {
     m, rank,
     x: n === 1 ? LARGURA / 2 : 170 + (rank * (LARGURA - 340)) / (n - 1),
     cor: cores[rank % cores.length],
-    apaga: rank === 0 ? Infinity : CHEGADA - 900 - (rank - 1) * Math.min(1700, 6000 / Math.max(1, n - 1)),
+    // No duelo, o perdedor cai em Marte, para dar tempo de ver o vencedor seguir sozinho.
+    apaga: rank === 0 || empate ? Infinity : n === 2 ? CHEGADA - 2400 : CHEGADA - 900 - (rank - 1) * Math.min(1700, 6000 / Math.max(1, n - 1)),
   }));
   // Embaralha as pistas para a posição na tela não entregar o resultado.
   const pistas = foguetes.map((f) => f.x);
@@ -709,7 +710,7 @@ function cenaFoguetes(membros: MembroCena[]): Cena {
       g.fillStyle = 'rgba(21,21,43,0.55)';
       g.beginPath(); g.roundRect(LARGURA / 2 - 300, 56, 600, 66, 33); g.fill();
       g.restore();
-      texto(g, 'Corrida espacial do time', LARGURA / 2, 102, 40, { alinhar: 'center', alfa: fase(t, 100, 400) });
+      texto(g, titulo, LARGURA / 2, 102, 40, { alinhar: 'center', alfa: fase(t, 100, 400) });
       if (t > IGNICAO) {
         const etapa = etapaDe(alt);
         g.fillStyle = 'rgba(0,0,0,0.35)';
@@ -733,7 +734,7 @@ function cenaFoguetes(membros: MembroCena[]): Cena {
       // Chegada: o campeão some para cima e a tela brilha.
       if (t > CHEGADA - 200) {
         const flash = fase(t, CHEGADA + 100, 250) - fase(t, CHEGADA + 400, 300);
-        texto(g, `${nomeDe(membros[0].stats)} chegou na galáxia!`, LARGURA / 2, 1160, 56, { alinhar: 'center', cor: C.ouro, alfa: fase(t, CHEGADA - 200, 300) });
+        texto(g, empate ? 'Empate! Os dois chegaram na galáxia' : `${nomeDe(membros[0].stats)} chegou na galáxia!`, LARGURA / 2, 1160, 56, { alinhar: 'center', cor: C.ouro, alfa: fase(t, CHEGADA - 200, 300) });
         if (flash > 0) {
           g.fillStyle = `rgba(255,255,255,${flash})`;
           g.fillRect(0, 0, LARGURA, ALTURA);
@@ -754,6 +755,24 @@ export function cenaTime(membros: MembroCena[]): Cena {
       if (t < corrida.duracao) { corrida.desenhar(g, t); return; }
       podio.desenhar(g, t - corrida.duracao);
       // Transição: o branco do flash se desfaz sobre o pódio.
+      const resto = 1 - fase(t, corrida.duracao, 450);
+      if (resto > 0) { g.fillStyle = `rgba(255,255,255,${resto})`; g.fillRect(0, 0, LARGURA, ALTURA); }
+    },
+  };
+}
+
+// Final do duelo: a corrida de dois foguetes e, depois, o placar com a coroa.
+export function cenaVersus(a: Stats, b: Stats, imgA: HTMLImageElement | null, imgB: HTMLImageElement | null): Cena {
+  const p = placar(a, b);
+  const ladoA = { stats: a, img: imgA, xp: 0 };
+  const ladoB = { stats: b, img: imgB, xp: 0 };
+  const corrida = cenaFoguetes(p.vencedor === 'b' ? [ladoB, ladoA] : [ladoA, ladoB], { titulo: 'Corrida espacial do duelo', empate: p.vencedor === null });
+  const final = cenaPlacarVersus(a, b, imgA, imgB);
+  return {
+    duracao: corrida.duracao + final.duracao,
+    desenhar(g, t) {
+      if (t < corrida.duracao) { corrida.desenhar(g, t); return; }
+      final.desenhar(g, t - corrida.duracao);
       const resto = 1 - fase(t, corrida.duracao, 450);
       if (resto > 0) { g.fillStyle = `rgba(255,255,255,${resto})`; g.fillRect(0, 0, LARGURA, ALTURA); }
     },
