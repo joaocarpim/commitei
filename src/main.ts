@@ -53,7 +53,9 @@ const API = (() => {
 
 const statsExemplo = calcular(commitsDeDemonstracao(ANO), { ano: ANO, nome: 'Ana', usuario: 'ana', fonte: 'demo', estrelas: 48 });
 const cartoesExemplo = renderCartoes(statsExemplo);
-const cartoesExemploCompletos = cartoesDoPerfil(statsExemplo, { comunidade: { amostra: 1234, total: 82, dias: 77, sequencia: 91, madrugada: 64 } });
+// Calculados só quando alguém precisa, para a página abrir mais rápido no celular.
+function preguicoso<T>(f: () => T): () => T { let v: T | undefined; return () => (v ??= f()); }
+const cartoesExemploCompletos = preguicoso(() => cartoesDoPerfil(statsExemplo, { comunidade: { amostra: 1234, total: 82, dias: 77, sequencia: 91, madrugada: 64 } }));
 const trilhaExemplo = comporTrilha(statsExemplo);
 
 // Outros perfis inventados, para os exemplos de versus e de time.
@@ -64,7 +66,7 @@ function perfilDeExemplo(usuario: string, nome: string, semente: number, quantos
   }).filter((c) => !Number.isNaN(Date.parse(c.data)));
   return calcular(commits, { ano: ANO, nome, usuario, fonte: 'demo', estrelas });
 }
-const exemplosTime = [statsExemplo, perfilDeExemplo('bia', 'Bia', 3, 420, 12), perfilDeExemplo('caio', 'Caio', 5, 260, 3), perfilDeExemplo('duda', 'Duda', 7, 520, 31)];
+const exemplosTime = preguicoso(() => [statsExemplo, perfilDeExemplo('bia', 'Bia', 3, 420, 12), perfilDeExemplo('caio', 'Caio', 5, 260, 3), perfilDeExemplo('duda', 'Duda', 7, 520, 31)]);
 
 // ---------- Fundo do herói: grade de contribuições acendendo ----------
 (function gradeDeFundo(): void {
@@ -117,12 +119,19 @@ const exemplosTime = [statsExemplo, perfilDeExemplo('bia', 'Bia', 3, 420, 12), p
 
 // ---------- Esteira de cartões ----------
 (function esteira(): void {
-  const metade = Math.ceil(cartoesExemplo.length / 2);
-  const faixas: [string, Cartao[]][] = [['esteira-1', cartoesExemplo.slice(0, metade)], ['esteira-2', cartoesExemplo.slice(metade)]];
-  for (const [id, lista] of faixas) {
-    const html = lista.map((c) => `<div>${c.svg}</div>`).join('');
-    $(id).innerHTML = html + html; // duplicado para o laço contínuo
-  }
+  // 26 cartões em SVG pesam no celular: monta só quando a esteira chega perto da tela (e depois do primeiro desenho).
+  const montar = (): void => {
+    const metade = Math.ceil(cartoesExemplo.length / 2);
+    const faixas: [string, Cartao[]][] = [['esteira-1', cartoesExemplo.slice(0, metade)], ['esteira-2', cartoesExemplo.slice(metade)]];
+    for (const [id, lista] of faixas) {
+      const html = lista.map((c) => `<div>${c.svg.replace('<svg ', '<svg aria-hidden="true" focusable="false" ')}</div>`).join('');
+      $(id).innerHTML = html + html; // duplicado para o laço contínuo
+    }
+  };
+  const alvo = $('esteira-1');
+  if (!('IntersectionObserver' in window)) { montar(); return; }
+  const o = new IntersectionObserver((itens) => { if (itens.some((i) => i.isIntersecting)) { o.disconnect(); montar(); } }, { rootMargin: '600px 0px' });
+  o.observe(alvo);
 })();
 
 // ---------- Partitura do exemplo ----------
@@ -1015,7 +1024,7 @@ $('form-versus').addEventListener('submit', (e) => {
 
 $('ver-exemplo').addEventListener('click', () => {
   const cena = cenaPerfil(statsExemplo, null, trilhaExemplo);
-  apresentar({ tipo: 'perfil', stats: statsExemplo, rival: null, cartoes: cartoesExemploCompletos, trilha: trilhaExemplo, cena, rotulo: 'resumo do exemplo' });
+  apresentar({ tipo: 'perfil', stats: statsExemplo, rival: null, cartoes: cartoesExemploCompletos(), trilha: trilhaExemplo, cena, rotulo: 'resumo do exemplo' });
 });
 
 $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
@@ -1162,7 +1171,7 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
 
   // Miniaturas clicáveis dos cartões de exemplo.
   function miniaturas(alvo: HTMLElement, cartoes: Cartao[], abrir: (i: number) => void): void {
-    alvo.innerHTML = cartoes.map((c, i) => `<button type="button" class="mini-cartao" data-i="${i}" aria-label="Ver o exemplo a partir do cartão ${c.titulo}">${c.svg}</button>`).join('');
+    alvo.innerHTML = cartoes.map((c, i) => `<button type="button" class="mini-cartao" data-i="${i}" ><span class="so-leitor">Ver o exemplo a partir do cartão ${c.titulo}</span>${c.svg.replace('<svg ', '<svg aria-hidden="true" focusable="false" ')}</button>`).join('');
     alvo.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('.mini-cartao');
       if (b) abrir(Number(b.dataset.i));
@@ -1170,18 +1179,28 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
   }
   const exemploVersus = (): Analise => {
     const a = statsExemplo;
-    const b = exemplosTime[1];
+    const b = exemplosTime()[1];
     return { tipo: 'versus', stats: a, rival: b, cartoes: renderVersus({ stats: a, avatar: null }, { stats: b, avatar: null }), trilha: trilhaExemplo, cena: cenaVersus(a, b, null, null), rotulo: 'versus de exemplo' };
   };
   const exemploTime = (): Analise => {
-    const lados = exemplosTime.map((st) => ({ stats: st, avatar: null }));
+    const lados = exemplosTime().map((st) => ({ stats: st, avatar: null }));
     const ordem = ordenarTime(lados);
-    return { tipo: 'time', stats: ordem[0].stats, rival: null, membros: exemplosTime, cartoes: renderTime(lados), trilha: trilhaExemplo, cena: cenaTime(ordem.map((l) => ({ stats: l.stats, img: null, xp: xpDe(l.stats) }))), rotulo: 'pódio de exemplo' };
+    return { tipo: 'time', stats: ordem[0].stats, rival: null, membros: exemplosTime(), cartoes: renderTime(lados), trilha: trilhaExemplo, cena: cenaTime(ordem.map((l) => ({ stats: l.stats, img: null, xp: xpDe(l.stats) }))), rotulo: 'pódio de exemplo' };
   };
-  const vsDemo = exemploVersus();
-  const timeDemo = exemploTime();
-  miniaturas($('mini-versus'), vsDemo.cartoes, (i) => { atual = vsDemo; trocarTrilha(vsDemo.trilha); historia.abrir(conteudoDe(vsDemo), i); });
-  miniaturas($('mini-time'), timeDemo.cartoes, (i) => { atual = timeDemo; trocarTrilha(timeDemo.trilha); historia.abrir(conteudoDe(timeDemo), i); });
+  // As miniaturas só são desenhadas quando a seção chega perto da tela.
+  const montarQuandoPerto = (alvo: HTMLElement, montar: () => void): void => {
+    if (!('IntersectionObserver' in window)) { montar(); return; }
+    const o = new IntersectionObserver((itens) => { if (itens.some((i) => i.isIntersecting)) { o.disconnect(); montar(); } }, { rootMargin: '800px 0px' });
+    o.observe(alvo);
+  };
+  montarQuandoPerto($('mini-versus'), () => {
+    const vsDemo = exemploVersus();
+    miniaturas($('mini-versus'), vsDemo.cartoes, (i) => { atual = vsDemo; trocarTrilha(vsDemo.trilha); historia.abrir(conteudoDe(vsDemo), i); });
+  });
+  montarQuandoPerto($('mini-time'), () => {
+    const timeDemo = exemploTime();
+    miniaturas($('mini-time'), timeDemo.cartoes, (i) => { atual = timeDemo; trocarTrilha(timeDemo.trilha); historia.abrir(conteudoDe(timeDemo), i); });
+  });
 
   // Colar "ana, bia, caio" no primeiro campo do time distribui pelos outros.
   camposTime[0].addEventListener('paste', (e) => {
@@ -1211,7 +1230,16 @@ $('rever').addEventListener('click', () => { if (atual) apresentar(atual); });
     for (const it of itens) {
       if (it.target === arena) {
         clearInterval(ciclo);
-        if (it.isIntersecting) { rodar(); ciclo = window.setInterval(rodar, 7600); }
+        // Até 3 rodadas seguidas e para (nada fica se mexendo sozinho para sempre); passar o mouse ou focar pausa.
+        if (it.isIntersecting) {
+          let vezes = 1;
+          rodar();
+          ciclo = window.setInterval(() => {
+            if (arena.matches(':hover, :focus-within')) return;
+            if (++vezes > 3) { clearInterval(ciclo); return; }
+            rodar();
+          }, 7600);
+        }
       } else if (it.isIntersecting) {
         subirPodio();
       } else {

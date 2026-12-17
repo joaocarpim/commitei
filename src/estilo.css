@@ -431,7 +431,7 @@ body.travado .progresso-rolagem { display: none; }
 .pm-lugar strong { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-lugar .arena-foto { width: clamp(58px, 7vw, 84px); }
 .pm-1 .arena-foto { width: clamp(70px, 8.5vw, 104px); box-shadow: 0 0 0 5px var(--ouro); }
-.pm-bloco { width: 100%; border-radius: 16px 16px 6px 6px; display: grid; place-items: start center; padding-top: 12px; font-weight: 800; font-size: clamp(28px, 3.4vw, 44px); color: var(--tinta); transform-origin: bottom; transform: scaleY(0.05); transition: transform 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.pm-bloco { width: 100%; border-radius: 16px 16px 6px 6px; display: grid; place-items: start center; padding-top: 12px; font-weight: 800; font-size: clamp(28px, 3.4vw, 44px); color: #14123a; transform-origin: bottom; transform: scaleY(0.05); transition: transform 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .pm-1 .pm-bloco { height: 170px; background: var(--ouro); transition-delay: 0.5s; }
 .pm-2 .pm-bloco { height: 120px; background: #D7DCE8; transition-delay: 0.2s; }
 .pm-3 .pm-bloco { height: 86px; background: #E39B5B; transition-delay: 0.35s; }
@@ -544,3 +544,6 @@ body.travado .progresso-rolagem { display: none; }
 .pt-corpo th, .pt-corpo td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); color: #dfe1f7; }
 .pt-corpo th { color: var(--papel); font-weight: 800; }
 .pt-corpo td:first-child { white-space: nowrap; font-weight: 700; }
+/* Esteira: espaço reservado antes de montar (sem pulo de layout) e pausa também pelo teclado. */
+.esteira-faixa { min-height: 275px; }
+.esteira:focus-within .esteira-faixa, .esteira:focus .esteira-faixa { animation-play-state: paused; }
