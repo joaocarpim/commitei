@@ -44,8 +44,13 @@ function ligarFetch() {
       const cmds = JSON.parse(String(init.body)) as (string | number)[][];
       return new Response(JSON.stringify(cmds.map((c) => ({ result: redis.executar(c) }))));
     }
-    if (u.endsWith('/applications/Iv23cliente/grant') && init.method === 'DELETE') {
-      revogados.push((JSON.parse(String(init.body)) as { access_token: string }).access_token);
+    const app = /\/applications\/([^/]+)\/grant$/.exec(u)?.[1];
+    if (app && init.method === 'DELETE') {
+      const token = (JSON.parse(String(init.body)) as { access_token: string }).access_token;
+      // Cada app só desfaz os próprios tokens: ghu_ é do GitHub App, gho_ do OAuth App.
+      const dono = token.startsWith('gho_') ? 'Ov23oauth' : 'Iv23cliente';
+      if (app !== dono) return new Response(null, { status: 404 });
+      revogados.push(`${app}:${token}`);
       return new Response(null, { status: 204 });
     }
     if (u === 'https://api.github.com/user') {
@@ -63,6 +68,8 @@ async function carregar<T>(modulo: string, comRedis = true): Promise<T> {
   process.env.GITHUB_CLIENT_ID = 'Iv23cliente';
   process.env.GITHUB_CLIENT_SECRET = 'segredo';
   process.env.GITHUB_APP_SLUG = 'commitei-app';
+  process.env.GITHUB_OAUTH_CLIENT_ID = 'Ov23oauth';
+  process.env.GITHUB_OAUTH_CLIENT_SECRET = 'segredo2';
   process.env.COMMITEI_SITE_URL = 'https://site.test/commitei/';
   if (comRedis) {
     process.env.UPSTASH_REDIS_REST_URL = 'https://redis.test';
@@ -107,6 +114,15 @@ describe('login', () => {
     expect(r.headers.getSetCookie().some((c) => c.startsWith('commitei_convite=abcde23456'))).toBe(true);
   });
 
+  it('modo amplo: usa o OAuth App com escopo repo e marca o modo', async () => {
+    const { GET } = await carregar<Rota>('login');
+    const r = await GET!(new Request('https://app.test/api/login?modo=amplo&convite=abcde23456'));
+    const destino = new URL(r.headers.get('location')!);
+    expect(destino.searchParams.get('client_id')).toBe('Ov23oauth');
+    expect(destino.searchParams.get('scope')).toBe('repo');
+    expect(r.headers.getSetCookie().some((c) => c.startsWith('commitei_modo=amplo'))).toBe(true);
+  });
+
   it('ignora um convite com formato estranho', async () => {
     const { GET } = await carregar<Rota>('login');
     const r = await GET!(new Request('https://app.test/api/login?convite=../../x'));
@@ -143,12 +159,36 @@ describe('retorno do login', () => {
   });
 });
 
+describe('retorno do modo amplo', () => {
+  it('troca o código com o OAuth App e avisa o modo ao site', async () => {
+    let usado = '';
+    trocaDeCodigo = () => new Response(JSON.stringify({ access_token: 'gho_amplo_aaaaaaaaaaaaaaaa' }));
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (String(url).includes('access_token')) usado = JSON.parse(String(init.body)).client_id;
+      return original(url, init);
+    }));
+    const { GET } = await carregar<Rota>('entrar');
+    const r = await GET!(new Request('https://app.test/api/entrar?code=c&state=e', { headers: { cookie: 'commitei_estado=e; commitei_modo=amplo' } }));
+    const fragmento = new URLSearchParams(r.headers.get('location')!.split('#')[1]);
+    expect(usado).toBe('Ov23oauth');
+    expect(fragmento.get('login_modo')).toBe('amplo');
+  });
+});
+
 describe('sair', () => {
+  it('desfaz a autorização no app certo pelo prefixo do token', async () => {
+    const { POST } = await carregar<Rota>('sair');
+    expect((await POST!(new Request('https://app.test/api/sair', { method: 'POST', body: 'gho_amplo_aaaaaaaaaaaaaaaa' }))).status).toBe(200);
+    expect((await POST!(new Request('https://app.test/api/sair', { method: 'POST', body: TOKEN_ANA }))).status).toBe(200);
+    expect(revogados).toEqual(['Ov23oauth:gho_amplo_aaaaaaaaaaaaaaaa', `Iv23cliente:${TOKEN_ANA}`]);
+  });
+
   it('invalida o token no GitHub', async () => {
     const { POST } = await carregar<Rota>('sair');
     const r = await POST!(new Request('https://app.test/api/sair', { method: 'POST', body: TOKEN_ANA }));
     expect(r.status).toBe(200);
-    expect(revogados).toEqual([TOKEN_ANA]);
+    expect(revogados).toEqual([`Iv23cliente:${TOKEN_ANA}`]);
   });
 
   it('não chama o GitHub com um token mal formado', async () => {
@@ -220,7 +260,7 @@ describe('publicar no convite', () => {
     const commits = [{ relogio: '2026-03-01T22:10:00', add: 3, del: 1, idiomas: { TypeScript: 3 }, repo: 'privado-1', msg: 'segredo' }, { relogio: 'lixo' }];
     const r = await enviar(p, TOKEN_ANA, 'ana', { commits });
     expect(await r.json()).toMatchObject({ ok: true, revogado: true });
-    expect(revogados).toEqual([TOKEN_ANA]);
+    expect(revogados).toEqual([`Iv23cliente:${TOKEN_ANA}`]);
     const salvo = redis.hash('convite:abcde23456:membros').get('ana')!;
     expect(salvo).not.toContain('segredo');
     expect(salvo).not.toContain(TOKEN_ANA);
@@ -252,6 +292,6 @@ describe('publicar no convite', () => {
     const p = await carregar<Rota>('publicar');
     const r = await enviar(p, TOKEN_ANA, 'ana');
     expect(r.status).toBe(404);
-    expect(revogados).toEqual([TOKEN_ANA]);
+    expect(revogados).toEqual([`Iv23cliente:${TOKEN_ANA}`]);
   });
 });

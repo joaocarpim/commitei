@@ -133,26 +133,48 @@ export function erroGithub(e: unknown): Response {
   return json({ erro: 'Falha ao falar com o GitHub.' }, 500);
 }
 
+// ---------- Login: dois apps ----------
+// Padrão: GitHub App só leitura (GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET), tokens "ghu_".
+// Modo amplo, opcional: OAuth App com escopo repo (GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET),
+// tokens "gho_". Serve para quem precisa de repositórios de uma organização que ainda não instalou o app.
+export type Modo = 'app' | 'amplo';
+
+export function credenciais(modo: Modo): { id: string; segredo: string } | null {
+  const id = modo === 'amplo' ? process.env.GITHUB_OAUTH_CLIENT_ID : process.env.GITHUB_CLIENT_ID;
+  const segredo = modo === 'amplo' ? process.env.GITHUB_OAUTH_CLIENT_SECRET : process.env.GITHUB_CLIENT_SECRET;
+  return id && segredo ? { id, segredo } : null;
+}
+
+async function apagarAutorizacao(c: { id: string; segredo: string }, token: string): Promise<number> {
+  // /grant desfaz a autorização inteira (todos os tokens da pessoa para aquele app): no próximo
+  // login o GitHub pede para autorizar de novo. É mais forte do que invalidar só este token.
+  const r = await fetch(`https://api.github.com/applications/${c.id}/grant`, {
+    method: 'DELETE',
+    headers: {
+      accept: 'application/vnd.github+json',
+      authorization: `Basic ${btoa(`${c.id}:${c.segredo}`)}`,
+      'content-type': 'application/json',
+      'user-agent': 'commitei',
+    },
+    body: JSON.stringify({ access_token: token }),
+  });
+  return r.status;
+}
+
 // ---------- Login: desfazer a autorização de uma pessoa ----------
 export async function revogar(token: string): Promise<boolean> {
-  const id = process.env.GITHUB_CLIENT_ID;
-  const segredo = process.env.GITHUB_CLIENT_SECRET;
-  if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
+  if (!/^[\w-]{20,255}$/.test(token)) return false;
+  // O prefixo diz de qual app é o token; sem prefixo conhecido, tenta os dois.
+  const ordem: Modo[] = token.startsWith('gho_') ? ['amplo'] : token.startsWith('ghu_') ? ['app'] : ['app', 'amplo'];
   try {
-    // /grant desfaz a autorização inteira (todos os tokens da pessoa para o commitei): no próximo
-    // login o GitHub pede para autorizar de novo. É mais forte do que invalidar só este token.
-    const r = await fetch(`https://api.github.com/applications/${id}/grant`, {
-      method: 'DELETE',
-      headers: {
-        accept: 'application/vnd.github+json',
-        authorization: `Basic ${btoa(`${id}:${segredo}`)}`,
-        'content-type': 'application/json',
-        'user-agent': 'commitei',
-      },
-      body: JSON.stringify({ access_token: token }),
-    });
-    // 204: invalidado. 404: já não valia. Os dois deixam a pessoa segura.
-    return r.status === 204 || r.status === 404;
+    for (const modo of ordem) {
+      const c = credenciais(modo);
+      if (!c) continue;
+      const status = await apagarAutorizacao(c, token);
+      // 204: desfeito. 404 só conta como seguro quando o app é com certeza o dono do token.
+      if (status === 204 || (status === 404 && ordem.length === 1)) return true;
+    }
+    return false;
   } catch {
     return false;
   }

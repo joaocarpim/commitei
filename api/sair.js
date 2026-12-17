@@ -9,22 +9,35 @@ var REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_UR
 var REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
 var temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
 var SEIS_HORAS = 6 * 3600 * 1e3;
+function credenciais(modo) {
+  const id = modo === "amplo" ? process.env.GITHUB_OAUTH_CLIENT_ID : process.env.GITHUB_CLIENT_ID;
+  const segredo = modo === "amplo" ? process.env.GITHUB_OAUTH_CLIENT_SECRET : process.env.GITHUB_CLIENT_SECRET;
+  return id && segredo ? { id, segredo } : null;
+}
+async function apagarAutorizacao(c, token) {
+  const r = await fetch(`https://api.github.com/applications/${c.id}/grant`, {
+    method: "DELETE",
+    headers: {
+      accept: "application/vnd.github+json",
+      authorization: `Basic ${btoa(`${c.id}:${c.segredo}`)}`,
+      "content-type": "application/json",
+      "user-agent": "commitei"
+    },
+    body: JSON.stringify({ access_token: token })
+  });
+  return r.status;
+}
 async function revogar(token) {
-  const id = process.env.GITHUB_CLIENT_ID;
-  const segredo = process.env.GITHUB_CLIENT_SECRET;
-  if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
+  if (!/^[\w-]{20,255}$/.test(token)) return false;
+  const ordem = token.startsWith("gho_") ? ["amplo"] : token.startsWith("ghu_") ? ["app"] : ["app", "amplo"];
   try {
-    const r = await fetch(`https://api.github.com/applications/${id}/grant`, {
-      method: "DELETE",
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Basic ${btoa(`${id}:${segredo}`)}`,
-        "content-type": "application/json",
-        "user-agent": "commitei"
-      },
-      body: JSON.stringify({ access_token: token })
-    });
-    return r.status === 204 || r.status === 404;
+    for (const modo of ordem) {
+      const c = credenciais(modo);
+      if (!c) continue;
+      const status = await apagarAutorizacao(c, token);
+      if (status === 204 || status === 404 && ordem.length === 1) return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -34,7 +47,7 @@ var TRINTA_DIAS = 30 * 24 * 3600;
 // servidor/sair.ts
 var cors = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 async function POST(req) {
-  if (!process.env.GITHUB_CLIENT_ID || !process.env.GITHUB_CLIENT_SECRET) return new Response("sem-login", { status: 503, headers: cors });
+  if (!credenciais("app") && !credenciais("amplo")) return new Response("sem-login", { status: 503, headers: cors });
   const ok = await revogar((await req.text()).trim());
   return new Response(ok ? "ok" : "falhou", { status: ok ? 200 : 502, headers: cors });
 }

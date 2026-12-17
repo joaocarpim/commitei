@@ -552,3 +552,11 @@ body.travado .progresso-rolagem { display: none; }
 .arena-foto img { position: absolute; inset: 0; }
 .arena-foto img:not([hidden]) + span { visibility: hidden; }
 .pc-membros .pc-limpo { display: block; line-height: 1.55; color: #d9dcf5; padding: 12px 14px; }
+.aviso-amplo ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }
+.aviso-amplo li { font-size: 15px; line-height: 1.5; color: #d9dcf5; }
+.aviso-escudo.alerta { color: #ffb4a8; }
+.aa-confirma { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 180, 168, 0.1); box-shadow: inset 0 0 0 1.5px rgba(255, 180, 168, 0.35); font-size: 14px; line-height: 1.5; cursor: pointer; }
+.aa-confirma input { accent-color: var(--ouro); margin-top: 3px; flex: 0 0 auto; width: 18px; height: 18px; }
+.aviso-amplo .botao:disabled { opacity: 0.45; cursor: not-allowed; }
+.login-nota .link { font-size: inherit; padding: 0; }
+.pc-amplo { text-align: center; margin: -2px 0 2px; }

@@ -9,6 +9,11 @@ var REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_UR
 var REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
 var temRedis = Boolean(REDIS_URL && REDIS_TOKEN);
 var SEIS_HORAS = 6 * 3600 * 1e3;
+function credenciais(modo) {
+  const id = modo === "amplo" ? process.env.GITHUB_OAUTH_CLIENT_ID : process.env.GITHUB_CLIENT_ID;
+  const segredo = modo === "amplo" ? process.env.GITHUB_OAUTH_CLIENT_SECRET : process.env.GITHUB_CLIENT_SECRET;
+  return id && segredo ? { id, segredo } : null;
+}
 var TRINTA_DIAS = 30 * 24 * 3600;
 
 // servidor/entrar.ts
@@ -18,6 +23,7 @@ function voltar(parametros, convite = "") {
   const h = new Headers({ location: `${SITE}#${fragmento}`, "cache-control": "no-store", "referrer-policy": "no-referrer" });
   h.append("set-cookie", "commitei_estado=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0");
   h.append("set-cookie", "commitei_convite=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0");
+  h.append("set-cookie", "commitei_modo=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0");
   return new Response(null, { status: 302, headers: h });
 }
 async function GET(req) {
@@ -25,6 +31,7 @@ async function GET(req) {
   const cookies = req.headers.get("cookie") || "";
   const cookie = /(?:^|;\s*)commitei_estado=([^;]+)/.exec(cookies)?.[1];
   const convite = /(?:^|;\s*)commitei_convite=([a-z0-9]{10})(?:;|$)/.exec(cookies)?.[1] || "";
+  const modo = /(?:^|;\s*)commitei_modo=amplo(?:;|$)/.test(cookies) ? "amplo" : "app";
   const estado = url.searchParams.get("state");
   const codigo = url.searchParams.get("code");
   if (url.searchParams.get("error") === "access_denied") return voltar({ login_erro: "negado" }, convite);
@@ -34,14 +41,14 @@ async function GET(req) {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({
-        client_id: process.env.GITHUB_CLIENT_ID,
-        client_secret: process.env.GITHUB_CLIENT_SECRET,
+        client_id: credenciais(modo)?.id,
+        client_secret: credenciais(modo)?.segredo,
         code: codigo
       })
     });
     const dados = await r.json();
     if (!dados.access_token) return voltar({ login_erro: "recusado" }, convite);
-    return voltar({ login_token: dados.access_token }, convite);
+    return voltar({ login_token: dados.access_token, login_modo: modo }, convite);
   } catch {
     return voltar({ login_erro: "rede" }, convite);
   }

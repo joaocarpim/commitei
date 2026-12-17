@@ -24,22 +24,35 @@ async function redis(comandos) {
   }
 }
 var SEIS_HORAS = 6 * 3600 * 1e3;
+function credenciais(modo) {
+  const id = modo === "amplo" ? process.env.GITHUB_OAUTH_CLIENT_ID : process.env.GITHUB_CLIENT_ID;
+  const segredo = modo === "amplo" ? process.env.GITHUB_OAUTH_CLIENT_SECRET : process.env.GITHUB_CLIENT_SECRET;
+  return id && segredo ? { id, segredo } : null;
+}
+async function apagarAutorizacao(c, token) {
+  const r = await fetch(`https://api.github.com/applications/${c.id}/grant`, {
+    method: "DELETE",
+    headers: {
+      accept: "application/vnd.github+json",
+      authorization: `Basic ${btoa(`${c.id}:${c.segredo}`)}`,
+      "content-type": "application/json",
+      "user-agent": "commitei"
+    },
+    body: JSON.stringify({ access_token: token })
+  });
+  return r.status;
+}
 async function revogar(token) {
-  const id = process.env.GITHUB_CLIENT_ID;
-  const segredo = process.env.GITHUB_CLIENT_SECRET;
-  if (!id || !segredo || !/^[\w-]{20,255}$/.test(token)) return false;
+  if (!/^[\w-]{20,255}$/.test(token)) return false;
+  const ordem = token.startsWith("gho_") ? ["amplo"] : token.startsWith("ghu_") ? ["app"] : ["app", "amplo"];
   try {
-    const r = await fetch(`https://api.github.com/applications/${id}/grant`, {
-      method: "DELETE",
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Basic ${btoa(`${id}:${segredo}`)}`,
-        "content-type": "application/json",
-        "user-agent": "commitei"
-      },
-      body: JSON.stringify({ access_token: token })
-    });
-    return r.status === 204 || r.status === 404;
+    for (const modo of ordem) {
+      const c = credenciais(modo);
+      if (!c) continue;
+      const status = await apagarAutorizacao(c, token);
+      if (status === 204 || status === 404 && ordem.length === 1) return true;
+    }
+    return false;
   } catch {
     return false;
   }

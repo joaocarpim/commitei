@@ -132,6 +132,7 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
    - Depois de criar, copie o **Client ID**, gere um **client secret** e anote o nome do app na URL (`github.com/apps/NOME`). Na Vercel, crie `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `GITHUB_APP_SLUG` (o NOME).
 
    Cada pessoa escolhe no GitHub quais repositórios o commitei pode ler, e repositórios de organizações podem precisar da aprovação de um administrador.
+6. Opcional, **acesso amplo** para quem precisa de repositórios de uma organização que ainda não instalou o app: em **Settings → Developer settings → OAuth Apps → New OAuth App**, use a mesma *Authorization callback URL* (`https://SEU-PROJETO.vercel.app/api/entrar`). Na Vercel, crie `GITHUB_OAUTH_CLIENT_ID` e `GITHUB_OAUTH_CLIENT_SECRET`. Esse modo pede o escopo `repo` (leitura e escrita), então o site mostra um aviso e pede confirmação antes, e desfaz a autorização no fim da análise como no modo padrão.
 
 A Vercel publica de novo a cada push na `main`. O código do servidor fica em `servidor/` e é empacotado em `api/` com `npm run api`.
 
