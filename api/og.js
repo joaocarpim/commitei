@@ -76,6 +76,7 @@ function coroa(cx, y, larg, cor = COR.ouro) {
   const x = cx - larg / 2;
   return `<path d="M${x} ${y + h} L${x} ${y + h * 0.25} L${x + larg * 0.27} ${y + h * 0.58} L${cx} ${y} L${x + larg * 0.73} ${y + h * 0.58} L${x + larg} ${y + h * 0.25} L${x + larg} ${y + h} Z" fill="${cor}" stroke="${COR.tinta}" stroke-width="5" stroke-linejoin="round"/>`;
 }
+var METADE = LARG / 2 - 36;
 
 // src/core/conquistas.ts
 var dia = (s, mmdd) => s.porDia[`${s.ano}-${mmdd}`] || 0;

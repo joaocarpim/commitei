@@ -27,6 +27,9 @@ function fmt(n) {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
+// src/core/versus.ts
+var METADE = LARG / 2 - 36;
+
 // src/core/conquistas.ts
 var dia = (s, mmdd) => s.porDia[`${s.ano}-${mmdd}`] || 0;
 var REGRAS = [

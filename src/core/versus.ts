@@ -175,6 +175,96 @@ function resultado(a: Lado, b: Lado, p: Placar): Cartao {
   return moldura('vs-resultado', 'Resultado', COR.tinta, COR.branco, corpo);
 }
 
+// ---------- Projetos frente a frente ----------
+
+const METADE = LARG / 2 - 36;
+
+function obraPrimaVs(a: Lado, b: Lado): Cartao | null {
+  const oa = a.stats.projetos?.obraPrima;
+  const ob = b.stats.projetos?.obraPrima;
+  if (!oa || !ob) return null;
+  const coluna = (o: NonNullable<typeof oa>, x: number, anc: 'start' | 'end', vence: boolean): string =>
+    t(x, 600, o.nome, { size: ajustar(o.nome, METADE, 64, 0.6), peso: 800, anc, cor: vence ? COR.ouro : COR.branco }) +
+    t(x, 670, `${fmt(o.commits)} commits`, { size: 44, peso: 800, anc }) +
+    t(x, 730, o.linguagem || 'sem linguagem', { size: 34, anc, op: 0.8 }) +
+    t(x, 790, o.estrelas ? `★ ${fmt(o.estrelas)}` : 'sem estrelas ainda', { size: 34, anc, op: 0.8 });
+  const va = oa.commits + oa.estrelas * 3;
+  const vb = ob.commits + ob.estrelas * 3;
+  const frase = va === vb ? 'Duas obras-primas do mesmo tamanho. Empate técnico.' : `${nomeDe(va > vb ? a.stats : b.stats)} construiu o maior castelo do ano.`;
+  const corpo =
+    t(M, 150, 'Obra-prima contra obra-prima', { size: ajustar('Obra-prima contra obra-prima', LARG, 60, 0.58), peso: 800 }) +
+    t(M, 210, 'o projeto em que cada um mais trabalhou', { size: 34, op: 0.75 }) +
+    avatarSvg(a, M + 80, 380, 74, 'op-a', va >= vb ? COR.ouro : '#FFFFFF55') +
+    avatarSvg(b, L - M - 80, 380, 74, 'op-b', vb >= va ? COR.ouro : '#FFFFFF55') +
+    t(L / 2, 400, 'vs', { size: 64, peso: 800, anc: 'middle', op: 0.5 }) +
+    `<rect x="${L / 2 - 2}" y="520" width="4" height="300" fill="#FFFFFF" opacity="0.2"/>` +
+    coluna(oa, M, 'start', va > vb) + coluna(ob, L - M, 'end', vb > va) +
+    fraseFinal(frase, COR.branco);
+  return moldura('vs-obra-prima', 'Obra-prima contra obra-prima', COR.violeta, COR.branco, corpo);
+}
+
+// Quantas obras paradas cada um tem: abandonado, obra parada e o cemitério.
+function obrasParadas(s: Stats): { pontos: number; itens: string[] } {
+  const p = s.projetos;
+  if (!p) return { pontos: 0, itens: [] };
+  const itens: string[] = [];
+  let pontos = 0;
+  if (p.obraParada) { itens.push(`Obra parada: ${p.obraParada.nome}`); pontos += 2; }
+  if (p.abandonado) { itens.push(`Abandonou: ${p.abandonado.nome}`); pontos += 2; }
+  if (p.cemiterio) { itens.push(`Cemitério: ${p.cemiterio.quantos} repositórios`); pontos += p.cemiterio.quantos; }
+  if (p.fenix) itens.push(`Fênix: ${p.fenix.nome}`);
+  if (p.bombeiro) itens.push(`Bombeiro: ${p.bombeiro.nome}`);
+  return { pontos, itens };
+}
+
+function canteiroVs(a: Lado, b: Lado): Cartao | null {
+  if (!a.stats.projetos || !b.stats.projetos) return null;
+  const ca = obrasParadas(a.stats);
+  const cb = obrasParadas(b.stats);
+  if (!ca.itens.length && !cb.itens.length) return null;
+  const lista = (itens: string[], x: number, anc: 'start' | 'end'): string =>
+    (itens.length ? itens.slice(0, 5) : ['Nenhuma obra parada.', 'Mestre de obras exemplar.']).map((txt, i) =>
+      t(x, 560 + i * 66, txt, { size: ajustar(txt, METADE, 32, 0.54), peso: i === 0 ? 800 : 600, anc, cor: COR.tinta, op: itens.length ? 1 : 0.7 })).join('');
+  const frase = ca.pontos === cb.pontos
+    ? 'Canteiros do mesmo tamanho. Ninguém pode apontar o dedo.'
+    : `${nomeDe(ca.pontos > cb.pontos ? a.stats : b.stats)} tem mais obra parada. Chamem o mestre de obras.`;
+  const corpo =
+    t(M, 150, 'Quem tem mais obra parada', { size: ajustar('Quem tem mais obra parada', LARG, 60, 0.58), peso: 800, cor: COR.tinta }) +
+    t(M, 210, 'projetos abandonados, parados e enterrados', { size: 34, cor: COR.tinta, op: 0.75 }) +
+    avatarSvg(a, M + 74, 380, 68, 'cv-a', COR.tinta) +
+    avatarSvg(b, L - M - 74, 380, 68, 'cv-b', COR.tinta) +
+    t(M + 170, 400, `${ca.itens.length}`, { size: 72, peso: 800, cor: COR.tinta }) +
+    t(L - M - 170, 400, `${cb.itens.length}`, { size: 72, peso: 800, cor: COR.tinta, anc: 'end' }) +
+    `<rect x="${L / 2 - 2}" y="510" width="4" height="360" fill="${COR.tinta}" opacity="0.2"/>` +
+    lista(ca.itens, M, 'start') + lista(cb.itens, L - M, 'end') +
+    fraseFinal(frase, COR.tinta);
+  return moldura('vs-canteiro', 'Quem tem mais obra parada', COR.ouro, COR.tinta, corpo);
+}
+
+function stackVs(a: Lado, b: Lado): Cartao | null {
+  const pa = a.stats.projetos;
+  const pb = b.stats.projetos;
+  if (!pa?.stackAmor || !pb?.stackAmor) return null;
+  const coluna = (p: NonNullable<typeof pa>, x: number, anc: 'start' | 'end'): string =>
+    t(x, 540, 'a do coração', { size: 30, peso: 800, anc, cor: COR.rosa }) +
+    t(x, 610, p.stackAmor!.nome, { size: ajustar(p.stackAmor!.nome, METADE, 64, 0.6), peso: 800, anc }) +
+    t(x, 660, p.stackAmor!.fato, { size: ajustar(p.stackAmor!.fato, METADE - 20, 30, 0.54), anc, op: 0.8 }) +
+    t(x, 770, 'a da dor de cabeça', { size: 30, peso: 800, anc, cor: COR.tangerina }) +
+    t(x, 840, p.stackDor?.nome || 'nenhuma', { size: ajustar(p.stackDor?.nome || 'nenhuma', METADE, 64, 0.6), peso: 800, anc, op: p.stackDor ? 1 : 0.5 }) +
+    t(x, 890, p.stackDor ? p.stackDor.fato.replace(' consertando algo', ' de conserto') : 'paz total com o código', { size: ajustar(p.stackDor ? p.stackDor.fato.replace(' consertando algo', ' de conserto') : 'paz total com o código', METADE - 20, 30, 0.54), anc, op: 0.8 });
+  const mesma = pa.stackAmor.nome === pb.stackAmor.nome;
+  const frase = mesma ? `Os dois são casados com ${pa.stackAmor.nome}. Rivalidade em família.` : `${pa.stackAmor.nome} contra ${pb.stackAmor.nome}. Essa discussão não acaba no ano que vem.`;
+  const corpo =
+    t(M, 150, 'Stack contra stack', { size: 60, peso: 800 }) +
+    t(M, 210, 'com quem cada um namorou e brigou', { size: 34, op: 0.75 }) +
+    avatarSvg(a, M + 66, 370, 60, 'sv-a', COR.rosa) +
+    avatarSvg(b, L - M - 66, 370, 60, 'sv-b', COR.rosa) +
+    `<rect x="${L / 2 - 2}" y="500" width="4" height="410" fill="#FFFFFF" opacity="0.2"/>` +
+    coluna(pa, M, 'start') + coluna(pb, L - M, 'end') +
+    fraseFinal(frase, COR.branco);
+  return moldura('vs-stack', 'Stack contra stack', COR.tinta, COR.branco, corpo);
+}
+
 export function renderVersus(a: Lado, b: Lado): Cartao[] {
   if (!a.stats.total && !b.stats.total) return [];
   const sa = a.stats;
@@ -196,6 +286,7 @@ export function renderVersus(a: Lado, b: Lado): Cartao[] {
     cartoes.push(duelo('vs-estrelas', 'Estrelas', COR.violeta, COR.branco, a, b, sa.estrelas, sb.estrelas, fmt, 'nos repositórios de cada um',
       quemVence(sa, sb, sa.estrelas, sb.estrelas, '{v} tem mais fãs.', 'Fama dividida.')));
   }
+  cartoes.push(...[obraPrimaVs(a, b), canteiroVs(a, b), stackVs(a, b)].filter((c): c is Cartao => Boolean(c)));
   cartoes.push(estilos(a, b), resultado(a, b, p));
   return cartoes;
 }

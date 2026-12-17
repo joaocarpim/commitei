@@ -76,3 +76,17 @@ describe('leitura de projetos', () => {
     expect(sem).not.toContain('obra-prima');
   });
 });
+
+describe('projetos no duelo', () => {
+  it('entram três cartões quando os dois lados têm a leitura de projetos', async () => {
+    const { renderVersus } = await import('../src/core/versus');
+    const s = calcular(commits, { ano: 2026, nome: 'Eu', usuario: 'eu', fonte: 'github' });
+    const a = { stats: { ...s, projetos: analisarProjetos(commits, repos, 2026, '2026-12-17') }, avatar: null };
+    const b = { stats: { ...s, usuario: 'outro', projetos: analisarProjetos(commits.slice(0, 60), repos, 2026, '2026-12-17') }, avatar: null };
+    const ids = renderVersus(a, b).map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(['vs-obra-prima', 'vs-canteiro', 'vs-stack']));
+    expect(ids.at(-1)).toBe('vs-resultado');
+    const semProjetos = renderVersus({ stats: s, avatar: null }, b).map((c) => c.id);
+    expect(semProjetos).not.toContain('vs-obra-prima');
+  });
+});
