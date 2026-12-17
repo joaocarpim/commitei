@@ -13,7 +13,7 @@ function estrela(gradiente: string, extra = ''): string {
   </g>`;
 }
 
-const olhoAberto = (cx: number, cy: number) => `<ellipse cx="${cx}" cy="${cy}" rx="8" ry="11" fill="#15152B"/><circle cx="${cx + 3}" cy="${cy - 4}" r="3" fill="#fff"/>`;
+const olhoAberto = (cx: number, cy: number) => `<g class="m-olho"><ellipse cx="${cx}" cy="${cy}" rx="8" ry="11" fill="#15152B"/><circle cx="${cx + 3}" cy="${cy - 4}" r="3" fill="#fff"/></g>`;
 const bochechas = (op = 0.55) => `<circle cx="64" cy="118" r="8" fill="#FF3E8E" opacity="${op}"/><circle cx="136" cy="118" r="8" fill="#FF3E8E" opacity="${op}"/>`;
 
 const ROSTOS: Record<Exclude<Humor, 'lendario'>, string> = {
@@ -24,14 +24,14 @@ const ROSTOS: Record<Exclude<Humor, 'lendario'>, string> = {
     <path d="M78 110 Q100 146 122 110 Z" fill="#15152B" stroke="#15152B" stroke-width="4" stroke-linejoin="round"/>
     <path d="M90 128 Q100 136 110 128 Q100 122 90 128 Z" fill="#FF3E8E"/>`,
   triste: `<path d="M70 82 L88 88" stroke="#15152B" stroke-width="5" stroke-linecap="round"/><path d="M130 82 L112 88" stroke="#15152B" stroke-width="5" stroke-linecap="round"/>
-    <ellipse cx="80" cy="98" rx="7" ry="8" fill="#15152B"/><ellipse cx="120" cy="98" rx="7" ry="8" fill="#15152B"/>
+    <g class="m-olho"><ellipse cx="80" cy="98" rx="7" ry="8" fill="#15152B"/></g><g class="m-olho"><ellipse cx="120" cy="98" rx="7" ry="8" fill="#15152B"/></g>
     <path d="M84 128 Q100 114 116 128" stroke="#15152B" stroke-width="6" fill="none" stroke-linecap="round"/>`,
   chorando: `<path d="M70 94 Q80 102 90 94" stroke="#15152B" stroke-width="6" fill="none" stroke-linecap="round"/>
     <path d="M110 94 Q120 102 130 94" stroke="#15152B" stroke-width="6" fill="none" stroke-linecap="round"/>
     <path d="M84 132 Q100 108 116 132 Q100 124 84 132 Z" fill="#15152B" stroke="#15152B" stroke-width="4" stroke-linejoin="round"/>
     <g class="m-lagrimas" fill="#5AB8FF"><path class="m-lagrima" d="M76 102 q-6 12 0 18 q6 -6 0 -18z"/><path class="m-lagrima l2" d="M124 102 q-6 12 0 18 q6 -6 0 -18z"/></g>`,
   raiva: `<path d="M68 80 L92 92" stroke="#15152B" stroke-width="7" stroke-linecap="round"/><path d="M132 80 L108 92" stroke="#15152B" stroke-width="7" stroke-linecap="round"/>
-    <ellipse cx="82" cy="100" rx="6" ry="6" fill="#15152B"/><ellipse cx="118" cy="100" rx="6" ry="6" fill="#15152B"/>
+    <g class="m-olho"><ellipse cx="82" cy="100" rx="6" ry="6" fill="#15152B"/></g><g class="m-olho"><ellipse cx="118" cy="100" rx="6" ry="6" fill="#15152B"/></g>
     <rect x="82" y="118" width="36" height="14" rx="4" fill="#fff" stroke="#15152B" stroke-width="4"/>
     <path d="M94 118 V132 M106 118 V132" stroke="#15152B" stroke-width="3"/>`,
 };

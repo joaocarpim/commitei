@@ -139,16 +139,36 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
     mascote.hidden = !reacao;
     if (!reacao) return;
     fala.textContent = reacao.fala;
-    if (reacao.humor !== humorAtual) {
+    const mudou = reacao.humor !== humorAtual;
+    if (mudou) {
       humorAtual = reacao.humor;
       figura.innerHTML = mascoteSvg(reacao.humor, 'h');
       figura.dataset.humor = reacao.humor;
     }
-    // Pulinho a cada cartão, mesmo quando o humor se repete.
-    mascote.classList.remove('reagiu');
+    // Pulinho a cada cartão; quando o humor muda, um giro com pulo.
+    mascote.classList.remove('reagiu', 'mudou');
     void mascote.offsetWidth;
-    mascote.classList.add('reagiu');
+    mascote.classList.add(mudou ? 'mudou' : 'reagiu');
+    requestAnimationFrame(posicionarMascote);
   }
+
+  // Em telas largas, a estrela fica grande ao lado do cartão; sem espaço, volta para baixo dele.
+  function posicionarMascote(): void {
+    if (mascote.hidden || caixa.hidden) return;
+    const r = palco.getBoundingClientRect();
+    const livre = window.innerWidth - r.right;
+    const cabe = livre >= 260 && r.height > 300;
+    caixa.classList.toggle('mascote-ao-lado', cabe);
+    if (!cabe) { mascote.style.left = ''; mascote.style.top = ''; mascote.style.width = ''; return; }
+    // Sair da faixa de baixo deixa o cartão maior: mede de novo depois de trocar a classe.
+    const r2 = palco.getBoundingClientRect();
+    const largura = Math.min(300, window.innerWidth - r2.right - 48);
+    if (largura < 150) { caixa.classList.remove('mascote-ao-lado'); mascote.style.left = ''; mascote.style.top = ''; mascote.style.width = ''; return; }
+    mascote.style.width = `${largura}px`;
+    mascote.style.left = `${r2.right + 24}px`;
+    mascote.style.top = `${r2.top + r2.height * 0.45}px`;
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(posicionarMascote));
   const botao = (nome: string): HTMLButtonElement => $<HTMLButtonElement>(`[data-h="${nome}"]`);
   const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
