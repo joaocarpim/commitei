@@ -31,3 +31,28 @@ describe('estrela que reage', () => {
     expect(mascoteSvg('lendario', 't')).toContain('m-carro');
   });
 });
+
+describe('voz da estrela', () => {
+  it('toca um som diferente para cada expressão sem quebrar quando não há áudio', async () => {
+    const { tocarHumor } = await import('../src/ui/vozes');
+    const tipos: string[] = [];
+    class Param { value = 0; setValueAtTime() {} exponentialRampToValueAtTime() {} }
+    class No { gain = new Param(); frequency = new Param(); Q = new Param(); type = ''; buffer: unknown = null; connect(x: unknown) { return x; } start() {} stop() {} }
+    class Ctx {
+      currentTime = 0; sampleRate = 8000; state = 'running'; destination = new No();
+      createGain() { return new No(); } createDynamicsCompressor() { return new No(); } createBiquadFilter() { return new No(); }
+      createBufferSource() { return new No(); } createBuffer(_: number, n: number) { return { getChannelData: () => new Float32Array(n) }; }
+      createOscillator() { const o = new No(); return new Proxy(o, { set(t, k, v) { if (k === 'type') tipos.push(String(v)); (t as unknown as Record<string, unknown>)[k as string] = v; return true; } }); }
+      resume() {}
+    }
+    (globalThis as unknown as { window: unknown }).window = { AudioContext: Ctx };
+    const porHumor: Record<string, string> = {};
+    for (const h of ['chorando', 'triste', 'raiva', 'feliz', 'muito-feliz', 'lendario'] as const) {
+      tipos.length = 0;
+      tocarHumor(h);
+      porHumor[h] = tipos.join(',');
+    }
+    expect(new Set(Object.values(porHumor)).size).toBe(6);
+    delete (globalThis as unknown as { window?: unknown }).window;
+  });
+});

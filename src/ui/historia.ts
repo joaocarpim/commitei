@@ -1,6 +1,7 @@
 import type { Cartao } from '../core/tipos';
 import type { Reacao } from '../core/humor';
 import { mascoteSvg } from './mascote';
+import { tocarHumor } from './vozes';
 import { ALTURA, LARGURA, type Cena } from './final';
 
 // Tela cheia: carregamento, cartões um por vez e a cena final animada com as ações no fim.
@@ -149,6 +150,8 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
     mascote.classList.remove('reagiu', 'mudou');
     void mascote.offsetWidth;
     mascote.classList.add(mudou ? 'mudou' : 'reagiu');
+    // A estrela fala junto: um som para cada expressão, só com o som ligado.
+    if (o.somLigado()) tocarHumor(reacao.humor);
     requestAnimationFrame(posicionarMascote);
   }
 
