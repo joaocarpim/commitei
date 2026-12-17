@@ -4,7 +4,7 @@
 
 **O Wrapped do seu ano de código, em português.**
 
-Digite o seu @ do GitHub e o seu ano abre em tela cheia: cartões um por um, uma trilha musical composta com os seus próprios commits e um final animado que vira vídeo para postar. Desafie um amigo e descubra quem levou o ano.
+Digite o seu @ do GitHub e o seu ano abre em tela cheia: cartões um por um, uma estrela que reage a cada número, uma trilha musical composta com os seus próprios commits e um final animado que vira vídeo para postar. Desafie um amigo ou junte o squad numa corrida espacial.
 
 ### [Abrir o commitei →](https://joaocarpim.github.io/commitei/)
 
@@ -27,7 +27,7 @@ Digite o seu @ do GitHub e o seu ano abre em tela cheia: cartões um por um, uma
 2. Digite o seu usuário do GitHub e clique em **Abrir meu 2026**.
 3. A história abre em tela cheia. No final, baixe o vídeo com a trilha ou os cartões em PNG e poste.
 
-Sem login, sem cadastro e sem servidor: o seu navegador consulta a API pública do GitHub direto.
+Sem login e sem cadastro: o commitei só usa o que já é público no GitHub. O seu navegador consulta a API direto, e o [servidor](#servidor-vercel), quando ligado, só adiciona cache e prévias. Veja a [página de privacidade](https://joaocarpim.github.io/commitei/privacidade.html).
 
 Para compartilhar, o link já abre no resultado:
 
@@ -45,7 +45,7 @@ Com o [servidor](#servidor-vercel) ligado, o botão **Copiar link** gera um ende
 
 <sub>Cartões de exemplo, com dados inventados (botão "Ver um exemplo" no site).</sub>
 
-**Até 14 cartões em 1080×1350**, o tamanho de post do LinkedIn e do Instagram:
+**Até 21 cartões em 1080×1350**, o tamanho de post do LinkedIn e do Instagram:
 
 | Cartão | O que mostra |
 | --- | --- |
@@ -61,10 +61,44 @@ Com o [servidor](#servidor-vercel) ligado, o botão **Copiar link** gera um ende
 | Linguagens | Pela linguagem principal de cada repositório |
 | Mensagem mais desesperada | Aquele "agora vai!!!" das duas da manhã |
 | Perfil | A Coruja, O Madrugador, O Plantonista, O Maratonista… |
+| **A obra-prima do ano** | O projeto em que você mais trabalhou, com commits, linguagem e estrelas |
+| **O canteiro de obras** | Obra parada, alguém começou e abandonou, a fênix, o bombeiro, o cemitério e o projeto coruja |
+| **Stack: amor e ódio** | A stack do coração, a da dor de cabeça e a esquecida |
+| Classificação, conquistas e signo | Veja abaixo |
+
+## Projetos do ano, com humor
+
+A partir dos repositórios públicos, o commitei lê como foi cada projeto e dá um nome para ele:
+
+- **A obra-prima:** onde você mais trabalhou, com peso para as estrelas.
+- **Obra parada:** teve trabalho de verdade e ninguém passa lá faz meses. *Placa na porta: obra embargada.*
+- **Alguém começou e abandonou:** criado no ano, poucos commits na primeira semana e depois silêncio total.
+- **A fênix:** ficou mais de 45 dias parado e voltou das cinzas.
+- **O bombeiro:** o projeto em que quase tudo é correção. *Traga o extintor.*
+- **O cemitério:** quantos repositórios estão sem push há mais de um ano. *Que descansem em paz.*
+- **O projeto coruja:** o que só anda de madrugada.
+- **Stack de amor e ódio:** a linguagem do coração, a que mais te deu conserto e a que você largou no meio do ano.
+
+Um projeto nunca aparece em dois títulos, e forks não entram. No duelo, a leitura vira três cartões frente a frente: obra-prima contra obra-prima, quem tem mais obra parada e stack contra stack.
+
+## A estrela que reage
+
+Enquanto os cartões passam, a estrela do commitei comenta cada um, com uma expressão e um som para cada situação:
+
+| Expressão | Quando aparece | Som |
+| --- | --- | --- |
+| Chorando | obra parada, commit no feriado, mensagem desesperada | um "buáá" tremido |
+| Triste | poucos commits, um carregando o time | um "óóun" em tom menor |
+| Com raiva | deploy na sexta, madrugada demais, stack que só quebra | um rosnado com vapor |
+| Feliz | bom ritmo, empate apertado | um "plim-plim" |
+| Muito feliz | ano produtivo, vitória clara | um arpejo com brilho |
+| **Lendária** | ano absurdo, atropelo no duelo, o pódio | óculos escuros, um conversível, buzina e acorde de vitória |
+
+Em telas largas, ela fica grande ao lado do cartão; no celular, logo abaixo. Ela flutua, pisca e gira quando muda de humor. O som só toca com o som ligado, e quem usa "reduzir animações" no sistema vê a estrela parada. A estrela é um desenho próprio do commitei.
 
 ## Música do começo ao fim
 
-O site tem trilha sonora: ela começa no primeiro clique ou tecla (os navegadores não deixam um site tocar som antes disso) e segue tocando enquanto você navega, com um botão flutuante para desligar. A página inteira se mexe no ritmo: a grade de contribuições, o baralho de cartões e a partitura pulsam a cada bumbo, e a rolagem desloca o fundo, inclina os cartões da esteira e revela as seções.
+O site tem trilha sonora: ela começa no primeiro clique ou tecla (os navegadores não deixam um site tocar som antes disso) e segue tocando enquanto você navega, com um botão para desligar. A página inteira se mexe no ritmo: a grade de contribuições, o baralho de cartões e a partitura pulsam a cada bumbo, e a rolagem desloca o fundo, entorta a esteira de cartões e revela as seções.
 
 ## Modo história, com trilha própria
 
@@ -81,13 +115,15 @@ Assim que você clica em analisar, a história abre em tela cheia: os cartões p
 
 <img src="docs/versus.png" alt="Nove cartões de versus entre dois perfis: capa, commits, dias ativos, sequência, relógio biológico, deploy na sexta, estrelas, estilo de jogo e resultado">
 
-Digite dois perfis em **Quem levou o ano?**, ou use **Desafie alguém** no final da sua história. São nove cartões frente a frente, com a foto dos dois: capa, commits, dias ativos, maior sequência, relógio biológico, deploy na sexta, estrelas, estilo de jogo e o resultado. O final animado mostra as fotos lado a lado, o placar subindo categoria por categoria e a coroa caindo na cabeça de quem venceu.
+Digite dois perfis em **Quem levou o ano?**, ou use **Desafie alguém** no final da sua história. São até doze cartões frente a frente, com a foto dos dois: capa, commits, dias ativos, maior sequência, relógio biológico, deploy na sexta, estrelas, obra-prima contra obra-prima, quem tem mais obra parada, stack contra stack, estilo de jogo e o resultado.
+
+O final começa com uma **corrida espacial**: os dois decolam em foguetes com a própria foto, o perdedor fica sem combustível em Marte e cai, e o vencedor segue até a galáxia. Depois vem o placar subindo categoria por categoria e a coroa caindo na cabeça de quem venceu. Em caso de empate, os dois chegam juntos.
 
 <img src="docs/final-versus.png" width="420" alt="Final animado do versus: as duas fotos, coroa no vencedor, placar por categoria e painel para baixar o vídeo">
 
 ## Vídeo para postar
 
-No fim de cada história (perfil ou versus) tem o botão **Baixar vídeo**: os cartões passam com transição, o final animado fecha, e a trilha toca por baixo. O vídeo é gravado no seu navegador, em tempo real, em MP4 (H.264) 1080×1350 quando o navegador permite, ou em WebM.
+No fim de cada história (perfil, versus ou squad) tem o botão **Baixar vídeo**: os cartões passam com transição, o final animado fecha, e a trilha toca por baixo. O vídeo é gravado no seu navegador, em tempo real, em MP4 (H.264) 1080×1350 quando o navegador permite, ou em WebM.
 
 ## Classificação, conquistas e signo
 
@@ -97,13 +133,15 @@ No fim de cada história (perfil ou versus) tem o botão **Baixar vídeo**: os c
 - **Signo dev:** um horóscopo de brincadeira a partir do seu horário favorito, com ascendente no seu dia da semana, lua na sua linguagem e previsão para o ano seguinte.
 - **Você na comunidade:** com o servidor ligado, um cartão mostra em quanto você está à frente de quem já passou pelo commitei ("top 9% em maior sequência").
 
-## Ranking do time
+## Squad
 
-Em **Quem é o MVP do time?**, coloque de 2 a 5 perfis: capa com todo mundo, campeões de cada categoria, pódio e classificação final, com um final animado em que os blocos do pódio sobem, as fotos caem em cima e a coroa vai para o MVP.
+Em **Quem é o MVP do time?**, coloque de 2 a 5 perfis (ou cole vários @ separados por vírgula no primeiro campo). São dez cartões: capa, o time em números, quem carrega o time, o relógio do time, o ano mês a mês, as linguagens do time, cada um no seu papel (a coruja, o maratonista, a metralhadora…), campeões de cada categoria, pódio e classificação final.
+
+O final é uma **corrida espacial**: cada pessoa voa num foguete com a própria foto pelo céu, atmosfera, Lua, Marte e galáxia. O combustível segue a colocação: o último lugar apaga primeiro e cai, um painel mostra quem ficou pelo caminho e onde, e o último foguete que sobra chega à galáxia e abre o pódio com a coroa para o MVP. As pistas são embaralhadas, para a posição na tela não entregar o resultado.
 
 ## Cartões interativos
 
-Na história, todo cartão se monta em sequência e os números contam do zero. O cartão inclina seguindo o dedo ou o mouse. Segure para pausar, como nos stories, e toque duas vezes para comemorar (ou aperte **C**). E tem alguns segredos escondidos pelo site.
+Na história, todo cartão se monta em sequência e os números contam do zero. Segure para pausar, como nos stories, e toque duas vezes para comemorar (ou aperte **C**). E tem alguns segredos escondidos pelo site.
 
 ## Servidor (Vercel)
 
@@ -111,10 +149,7 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 
 - **Prévia do link com o resultado:** `/u/usuario`, `/vs/a/b` e `/time/a,b,c` mostram no LinkedIn e no WhatsApp a imagem do resultado da pessoa, e levam para o site.
 - **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
-- **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
-- **Projetos do ano:** a obra-prima, o canteiro de obras (obra parada, alguém começou e abandonou, a fênix, o bombeiro, o cemitério, o projeto coruja) e a stack de amor e ódio, tudo com repositórios públicos.
-- **A estrela reage:** na história, a estrela do commitei comenta cada cartão do perfil, do duelo e do squad, chorando, triste, com raiva, feliz, muito feliz ou, na expressão máxima, de óculos escuros dirigindo um conversível.
-- **Corrida espacial:** no fim do duelo e do squad, cada pessoa voa num foguete pelo céu, atmosfera, Lua, Marte e galáxia; quem tem menos pontos fica sem combustível primeiro e cai, e o último foguete abre o pódio.
+- **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas, já com a leitura de projetos, e fica pronto para todo mundo.
 - **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
 
 ### Como ligar
@@ -131,6 +166,7 @@ A Vercel publica de novo a cada push na `main`. O código do servidor fica em `s
 - Entram só **commits públicos** que o GitHub associa ao seu perfil, na branch principal de cada repositório. Merges não contam.
 - O GitHub permite **10 buscas por minuto** e 1.000 resultados por busca. Perfis com muitos commits levam mais tempo, e o site espera a liberação sozinho, com contagem regressiva.
 - A linguagem vem do repositório, e não das linhas alteradas.
+- A leitura de projetos usa só repositórios públicos que são seus (sem forks). Repositórios privados não entram, de ninguém.
 - O vídeo é gravado em tempo real: deixe a aba aberta até terminar (de 30 a 45 segundos).
 - O horário é o relógio gravado em cada commit: quem commitou às 23h em Tóquio aparece como 23h.
 - Os feriados seguem o calendário nacional, mais Carnaval e Corpus Christi. Consciência Negra entra a partir de 2024.
@@ -152,9 +188,9 @@ npm run build      # gera dist/
 
 | Pasta | Papel |
 | --- | --- |
-| `src/core` | Estatísticas, conquistas, nível, signo, cartões de perfil, versus e time em SVG, prévias e selo, composição da trilha (sem DOM) |
+| `src/core` | Estatísticas, leitura de projetos, humor da estrela, conquistas, nível, signo, cartões de perfil, versus e time em SVG, prévias e selo, composição da trilha (sem DOM) |
 | `src/dados` | Cliente da API do GitHub (paginação, cota e limite secundário) |
-| `src/ui` | Síntese do som, modo história, final animado em canvas, vídeo e PNG |
+| `src/ui` | Síntese do som e da voz da estrela, desenho da estrela, modo história, finais animados em canvas (com a corrida espacial), vídeo e PNG |
 | `servidor/` | Funções da Vercel: perfil com cache, prévia PNG, selo SVG, página de compartilhar e comunidade |
 | `api/` | O servidor empacotado (gerado por `npm run api`; não edite) |
 | `src/main.ts` | A página |
