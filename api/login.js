@@ -14,7 +14,7 @@ async function GET(req) {
   const estado = crypto.randomUUID();
   let destino;
   if (params.get("instalar") === "1" && /^[\w-]{1,80}$/.test(slug)) {
-    destino = new URL(`https://github.com/apps/${slug}/installations/new`);
+    destino = new URL(`https://github.com/apps/${slug}/installations/select_target`);
     destino.searchParams.set("state", estado);
   } else {
     destino = new URL("https://github.com/login/oauth/authorize");

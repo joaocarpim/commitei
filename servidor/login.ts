@@ -17,7 +17,8 @@ export async function GET(req: Request): Promise<Response> {
   const estado = crypto.randomUUID();
   let destino: URL;
   if (params.get('instalar') === '1' && /^[\w-]{1,80}$/.test(slug)) {
-    destino = new URL(`https://github.com/apps/${slug}/installations/new`);
+    // select_target: o GitHub mostra a lista de contas (a sua e as organizações) para escolher onde instalar.
+    destino = new URL(`https://github.com/apps/${slug}/installations/select_target`);
     destino.searchParams.set('state', estado);
   } else {
     // GitHub App não usa "scope": o que o token pode fazer é só o que o app pede (leitura).

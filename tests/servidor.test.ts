@@ -100,10 +100,10 @@ describe('login', () => {
     expect(cookies.some((c) => c.startsWith(`commitei_estado=${destino.searchParams.get('state')}`) && c.includes('HttpOnly'))).toBe(true);
   });
 
-  it('com instalar=1, abre a tela de escolher repositórios e guarda o convite', async () => {
+  it('com instalar=1, abre a escolha de conta ou organização e guarda o convite', async () => {
     const { GET } = await carregar<Rota>('login');
     const r = await GET!(new Request('https://app.test/api/login?instalar=1&convite=abcde23456'));
-    expect(r.headers.get('location')).toMatch(/^https:\/\/github\.com\/apps\/commitei-app\/installations\/new\?state=/);
+    expect(r.headers.get('location')).toMatch(/^https:\/\/github\.com\/apps\/commitei-app\/installations\/select_target\?state=/);
     expect(r.headers.getSetCookie().some((c) => c.startsWith('commitei_convite=abcde23456'))).toBe(true);
   });
 
