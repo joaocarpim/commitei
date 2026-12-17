@@ -131,3 +131,22 @@ describe('login e repositórios privados', () => {
     await expect(cliente.commits('eu', 2026, () => {}, undefined, true)).rejects.toMatchObject({ tipo: 'sessao' });
   });
 });
+
+describe('texto de commits privados', () => {
+  it('some dos cartões, mas os commits continuam contando', async () => {
+    const { calcular } = await import('../src/core/stats');
+    const { renderCartoes } = await import('../src/core/render');
+    const { semTextoPrivado, commitsLeves } = await import('../src/core/privacidade');
+    const base = { add: 1, del: 0, idiomas: {}, minuto: 0 };
+    const commits = Array.from({ length: 24 }, (_, i) => ({
+      ...base, hash: `h${i}`, relogio: `2026-05-${String(1 + i).padStart(2, '0')}T03:00:00`, data: `2026-05-${String(1 + i).padStart(2, '0')}`, hora: 3,
+      msg: i % 2 ? 'socorro hotfix pagamento clientex urgente' : 'feat: tela publica',
+      repo: i % 2 ? 'privado-1' : 'eu/publico',
+    }));
+    const s = calcular(semTextoPrivado(commits), { ano: 2026, usuario: 'eu', nome: 'Eu', fonte: 'github' });
+    expect(s.total).toBe(24);
+    const svg = renderCartoes(s).map((c) => c.svg).join('');
+    expect(svg).not.toMatch(/clientex|pagamento/);
+    expect(JSON.stringify(commitsLeves(commits))).not.toMatch(/clientex|hash|msg/);
+  });
+});

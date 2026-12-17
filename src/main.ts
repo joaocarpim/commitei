@@ -1,5 +1,6 @@
 import './estilo.css';
 import { calcular } from './core/stats';
+import { commitsLeves, semTextoPrivado } from './core/privacidade';
 import { commitsDeDemonstracao } from './core/demo';
 import { renderCartoes } from './core/render';
 import { renderVersus } from './core/versus';
@@ -585,9 +586,9 @@ async function buscar(usuario: string, sinal: AbortSignal, base = 0, faixa = 90)
   const opcoes = { ano: ANO, nome: perfil.nome.split(/\s+/)[0], usuario: perfil.usuario, fonte: 'github' as const, estrelas: perfil.estrelas };
   // O texto de commits privados nunca entra em cartão nenhum: eles contam só nos números
   // (total, horários, dias, sequência, linguagens). Assim um vídeo postado não leva mensagem da empresa.
-  const visiveis = commits.map((c) => (c.repo.startsWith('privado-') ? { ...c, msg: '' } : c));
+  const visiveis = semTextoPrivado(commits);
   const stats = calcular(visiveis, opcoes);
-  if (meu && conviteAtivo) paraPublicar = { stats: { ...stats, desesperadas: [], palavras: [] }, perfil, commits: visiveis.map(({ relogio, add, del, idiomas, repo }) => ({ hash: '', relogio, data: '', hora: 0, minuto: 0, msg: '', add, del, idiomas, repo })) };
+  if (meu && conviteAtivo) paraPublicar = { stats: { ...stats, desesperadas: [], palavras: [] }, perfil, commits: visiveis };
   const valor: Carregado = { stats, perfil, foto: await foto };
   gravarCache(usuario, valor);
   return valor;
@@ -711,7 +712,7 @@ const linkDoConvite = (codigo: string): string => `${window.location.origin}${wi
 
 async function publicarNoConvite(c: string, token: string, pub: { stats: Stats; perfil: Perfil; commits: Commit[] }): Promise<{ ok: boolean; revogado: boolean; erro?: string }> {
   try {
-    const r = await fetch(`${API}/api/publicar`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c, token, stats: pub.stats, perfil: pub.perfil, commits: pub.commits.map(({ relogio, add, del, idiomas, repo }) => ({ relogio, add, del, idiomas, repo })) }) });
+    const r = await fetch(`${API}/api/publicar`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c, token, stats: pub.stats, perfil: pub.perfil, commits: commitsLeves(pub.commits) }) });
     const corpo = await r.json().catch(() => ({}));
     return { ok: Boolean(corpo.ok), revogado: Boolean(corpo.revogado), erro: corpo.erro };
   } catch {
