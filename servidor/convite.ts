@@ -1,4 +1,4 @@
-import { CODIGO_CONVITE, TRINTA_DIAS, redis, temRedis } from './comum';
+import { CODIGO_CONVITE, TRINTA_DIAS, limitar, redis, temRedis } from './comum';
 
 // POST /api/convite, corpo "versus" ou "time" → cria um convite. Devolve o código e uma chave de dono.
 // POST /api/convite, corpo JSON { acao: "remover" | "fechar", c, chave, usuario? } → só quem tem a chave.
@@ -30,6 +30,7 @@ export async function POST(req: Request): Promise<Response> {
   const corpo = (await req.text()).trim();
 
   if (corpo === 'versus' || corpo === 'time') {
+    if (!(await limitar(req, 'convite', 10, 3600))) return resposta({ erro: 'Você criou muitos convites em pouco tempo. Tente de novo daqui a uma hora.' }, 429);
     const codigo = aleatorio(10);
     const chave = aleatorio(32);
     const dados = { tipo: corpo, criado: Date.now(), dono: await hash(chave) };

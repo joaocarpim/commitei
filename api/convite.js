@@ -26,6 +26,15 @@ async function redis(comandos) {
 var SEIS_HORAS = 6 * 3600 * 1e3;
 var CODIGO_CONVITE = /^[a-z0-9]{10}$/;
 var TRINTA_DIAS = 30 * 24 * 3600;
+async function limitar(req, nome, maximo, janelaSeg) {
+  if (!temRedis) return true;
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "desconhecido";
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`commitei:${ip}`));
+  const id = [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const chave = `limite:${nome}:${id}`;
+  const r = await redis([["INCR", chave], ["EXPIRE", chave, janelaSeg, "NX"]]);
+  return !r || Number(r[0]) <= maximo;
+}
 
 // servidor/convite.ts
 var cors = { "access-control-allow-origin": "*", "cache-control": "no-store", "content-type": "application/json; charset=utf-8" };
@@ -48,6 +57,7 @@ async function POST(req) {
   if (!temRedis) return resposta({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
   const corpo = (await req.text()).trim();
   if (corpo === "versus" || corpo === "time") {
+    if (!await limitar(req, "convite", 10, 3600)) return resposta({ erro: "Voc\xEA criou muitos convites em pouco tempo. Tente de novo daqui a uma hora." }, 429);
     const codigo = aleatorio(10);
     const chave = aleatorio(32);
     const dados = { tipo: corpo, criado: Date.now(), dono: await hash(chave) };

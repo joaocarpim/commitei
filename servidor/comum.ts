@@ -115,13 +115,14 @@ export async function comunidade(s: Stats): Promise<Comunidade | null> {
   for (const [nome, valor] of METRICAS) {
     const chave = `comunidade:${s.ano}:${nome}`;
     comandos.push(['ZADD', chave, valor(s), membro], ['ZCOUNT', chave, '-inf', `(${valor(s)}`], ['ZCARD', chave]);
+    comandos.push(['EXPIRE', chave, 400 * 24 * 3600]);
   }
   const r = await redis<number>(comandos);
   if (!r) return null;
   const saida: Comunidade = { amostra: Number(r[2]), total: 0, dias: 0, sequencia: 0, madrugada: 0 };
   METRICAS.forEach(([nome], i) => {
-    const abaixo = Number(r[i * 3 + 1]);
-    const total = Number(r[i * 3 + 2]);
+    const abaixo = Number(r[i * 4 + 1]);
+    const total = Number(r[i * 4 + 2]);
     saida[nome] = total > 1 ? Math.round((abaixo / (total - 1)) * 100) : 0;
   });
   return saida;
@@ -157,3 +158,15 @@ export async function revogar(token: string): Promise<boolean> {
 
 export const CODIGO_CONVITE = /^[a-z0-9]{10}$/;
 export const TRINTA_DIAS = 30 * 24 * 3600;
+
+// ---------- Limite de uso por endereço (contra abuso do plano grátis) ----------
+// Conta pedidos por IP numa janela. Sem Redis, não limita. Guarda só um hash do IP, por pouco tempo.
+export async function limitar(req: Request, nome: string, maximo: number, janelaSeg: number): Promise<boolean> {
+  if (!temRedis) return true;
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('x-real-ip') || 'desconhecido';
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`commitei:${ip}`));
+  const id = [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const chave = `limite:${nome}:${id}`;
+  const r = await redis<number>([['INCR', chave], ['EXPIRE', chave, janelaSeg, 'NX']]);
+  return !r || Number(r[0]) <= maximo;
+}

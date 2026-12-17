@@ -46,6 +46,15 @@ async function revogar(token) {
 }
 var CODIGO_CONVITE = /^[a-z0-9]{10}$/;
 var TRINTA_DIAS = 30 * 24 * 3600;
+async function limitar(req, nome, maximo, janelaSeg) {
+  if (!temRedis) return true;
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "desconhecido";
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`commitei:${ip}`));
+  const id = [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const chave = `limite:${nome}:${id}`;
+  const r = await redis([["INCR", chave], ["EXPIRE", chave, janelaSeg, "NX"]]);
+  return !r || Number(r[0]) <= maximo;
+}
 
 // servidor/publicar.ts
 var cors = { "access-control-allow-origin": "*", "cache-control": "no-store", "content-type": "application/json; charset=utf-8" };
@@ -63,6 +72,7 @@ async function POST(req) {
   const terminar = async (corpo, status = 200) => resposta({ ...corpo, revogado: await revogar(token) }, status);
   if (bruto.length > 3e6) return terminar({ erro: "Dados grandes demais." }, 413);
   if (!temRedis) return terminar({ erro: "Convites precisam do Redis ligado no servidor." }, 503);
+  if (!await limitar(req, "publicar", 30, 3600)) return terminar({ erro: "Muitas tentativas em pouco tempo. Tente de novo daqui a uma hora." }, 429);
   if (!p.c || !CODIGO_CONVITE.test(p.c) || !p.stats || !p.perfil?.usuario) return terminar({ erro: "Pedido inv\xE1lido." }, 400);
   let login = "";
   try {

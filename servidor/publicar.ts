@@ -1,5 +1,5 @@
 import type { Commit, Stats } from '../src/core/tipos';
-import { CODIGO_CONVITE, TRINTA_DIAS, redis, revogar, temRedis } from './comum';
+import { CODIGO_CONVITE, TRINTA_DIAS, limitar, redis, revogar, temRedis } from './comum';
 
 // POST /api/publicar (corpo JSON em text/plain: { c, token, stats, perfil }).
 // Confere no GitHub que o token é mesmo da pessoa dos números, guarda os números no convite
@@ -19,6 +19,7 @@ export async function POST(req: Request): Promise<Response> {
   const terminar = async (corpo: Record<string, unknown>, status = 200) => resposta({ ...corpo, revogado: await revogar(token) }, status);
   if (bruto.length > 3_000_000) return terminar({ erro: 'Dados grandes demais.' }, 413);
   if (!temRedis) return terminar({ erro: 'Convites precisam do Redis ligado no servidor.' }, 503);
+  if (!(await limitar(req, 'publicar', 30, 3600))) return terminar({ erro: 'Muitas tentativas em pouco tempo. Tente de novo daqui a uma hora.' }, 429);
   if (!p.c || !CODIGO_CONVITE.test(p.c) || !p.stats || !p.perfil?.usuario) return terminar({ erro: 'Pedido inválido.' }, 400);
 
   let login = '';

@@ -601,13 +601,14 @@ async function comunidade(s) {
   for (const [nome, valor] of METRICAS) {
     const chave = `comunidade:${s.ano}:${nome}`;
     comandos.push(["ZADD", chave, valor(s), membro], ["ZCOUNT", chave, "-inf", `(${valor(s)}`], ["ZCARD", chave]);
+    comandos.push(["EXPIRE", chave, 400 * 24 * 3600]);
   }
   const r = await redis(comandos);
   if (!r) return null;
   const saida = { amostra: Number(r[2]), total: 0, dias: 0, sequencia: 0, madrugada: 0 };
   METRICAS.forEach(([nome], i) => {
-    const abaixo = Number(r[i * 3 + 1]);
-    const total = Number(r[i * 3 + 2]);
+    const abaixo = Number(r[i * 4 + 1]);
+    const total = Number(r[i * 4 + 2]);
     saida[nome] = total > 1 ? Math.round(abaixo / (total - 1) * 100) : 0;
   });
   return saida;
