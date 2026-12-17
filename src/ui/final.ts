@@ -343,7 +343,7 @@ export function cenaVersus(a: Stats, b: Stats, imgA: HTMLImageElement | null, im
 export interface MembroCena { stats: Stats; img: HTMLImageElement | null; xp: number }
 
 // Pódio do time: blocos sobem, fotos caem em cima, coroa no primeiro lugar.
-export function cenaTime(membros: MembroCena[]): Cena {
+function cenaPodioTime(membros: MembroCena[]): Cena {
   const confeteLista = criarConfetes(membros.reduce((a, m) => a + m.stats.total, 7));
   const podio = membros.slice(0, 3);
   const resto = membros.slice(3);
@@ -416,6 +416,346 @@ export function cenaTime(membros: MembroCena[]): Cena {
       }
       texto(g, 'commitei', 84, 1300, 34);
       texto(g, 'joaocarpim.github.io/commitei', 996, 1300, 26, { peso: 500, alinhar: 'right', alfa: 0.75 });
+    },
+  };
+}
+
+// ---------- Corrida espacial do time ----------
+// Cada pessoa num foguete. Todos decolam juntos e sobem pelo céu, atmosfera, Lua, Marte e galáxia.
+// O combustível de cada um é proporcional à colocação: o último lugar fica sem combustível primeiro,
+// apaga o motor e cai; o último foguete que sobra chega à galáxia e abre o pódio.
+
+const IGNICAO = 1500; // fim da contagem 3, 2, 1
+const CHEGADA = 10000; // o campeão chega na galáxia
+const PODIO = 10700; // começa o pódio
+const ESCALA = 6200; // pixels por unidade de altitude
+const Y_PACK = 860; // onde os foguetes que ainda voam ficam na tela
+
+const ETAPAS: [number, string][] = [[0, 'Céu'], [0.18, 'Atmosfera'], [0.38, 'Lua'], [0.58, 'Marte'], [0.8, 'Galáxia']];
+const CEU: [number, [number, number, number]][] = [[0, [143, 211, 255]], [0.18, [59, 123, 232]], [0.38, [27, 37, 128]], [0.58, [18, 15, 69]], [0.8, [11, 8, 38]], [1, [7, 5, 26]]];
+
+function etapaDe(alt: number): string {
+  let nome = ETAPAS[0][1];
+  for (const [a, n] of ETAPAS) if (alt >= a) nome = n;
+  return nome;
+}
+
+function corDoCeu(alt: number): string {
+  for (let i = 0; i < CEU.length - 1; i++) {
+    const [a0, c0] = CEU[i];
+    const [a1, c1] = CEU[i + 1];
+    if (alt <= a1) {
+      const k = limitar((alt - a0) / (a1 - a0));
+      return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(',')})`;
+    }
+  }
+  return `rgb(${CEU[CEU.length - 1][1].join(',')})`;
+}
+
+// Altitude da câmera (e de quem ainda voa): começa devagar e vai embalando.
+function altitude(t: number): number {
+  const p = limitar((t - IGNICAO) / (CHEGADA - IGNICAO));
+  return Math.pow(p, 1.25);
+}
+const velocidade = (t: number): number => (altitude(t + 1) - altitude(t - 1)) / 2;
+
+interface Foguete { m: MembroCena; rank: number; x: number; cor: string; apaga: number }
+
+function janela(g: CanvasRenderingContext2D, img: HTMLImageElement | null, s: Stats, cx: number, cy: number, r: number, anel: string): void {
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.save();
+  g.clip();
+  if (img && img.complete && img.naturalWidth) g.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+  else {
+    g.fillStyle = C.tinta;
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+    texto(g, (s.usuario || s.nome || '?').slice(0, 2).toUpperCase(), cx, cy + r * 0.34, r * 0.95, { alinhar: 'center' });
+  }
+  g.restore();
+  g.lineWidth = 6;
+  g.strokeStyle = anel;
+  g.stroke();
+  g.restore();
+}
+
+function desenharFoguete(g: CanvasRenderingContext2D, f: Foguete, x: number, y: number, angulo: number, motor: number, t: number): void {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angulo);
+  // Chama
+  if (motor > 0) {
+    const pisca = 0.75 + 0.25 * Math.sin(t * 0.05 + f.rank * 2) + 0.12 * Math.sin(t * 0.13 + f.rank);
+    const comp = (70 + 40 * pisca) * motor;
+    const grad = g.createLinearGradient(0, 70, 0, 70 + comp);
+    grad.addColorStop(0, '#FFF6C9');
+    grad.addColorStop(0.35, C.ouro);
+    grad.addColorStop(1, 'rgba(255,90,40,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(-22, 68);
+    g.quadraticCurveTo(0, 70 + comp * 1.1, 22, 68);
+    g.closePath();
+    g.fill();
+  }
+  // Aletas
+  g.fillStyle = f.cor;
+  g.beginPath(); g.moveTo(-34, 20); g.lineTo(-62, 78); g.lineTo(-34, 66); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(34, 20); g.lineTo(62, 78); g.lineTo(34, 66); g.closePath(); g.fill();
+  // Corpo
+  g.fillStyle = C.gelo;
+  g.beginPath();
+  g.moveTo(0, -112);
+  g.bezierCurveTo(46, -80, 38, -20, 36, 68);
+  g.lineTo(-36, 68);
+  g.bezierCurveTo(-38, -20, -46, -80, 0, -112);
+  g.closePath();
+  g.fill();
+  // Faixa com a cor da pessoa e bico
+  g.fillStyle = f.cor;
+  g.fillRect(-37, 34, 74, 16);
+  g.beginPath();
+  g.moveTo(0, -112);
+  g.bezierCurveTo(20, -98, 28, -86, 31, -74);
+  g.lineTo(-31, -74);
+  g.bezierCurveTo(-28, -86, -20, -98, 0, -112);
+  g.closePath();
+  g.fill();
+  g.restore();
+  // A janela fica sempre de pé, para a foto não virar de ponta-cabeça.
+  const jx = x + Math.sin(angulo) * 34;
+  const jy = y - Math.cos(angulo) * 34;
+  janela(g, f.m.img, f.m.stats, jx, jy, 26, f.cor);
+}
+
+function fumaca(g: CanvasRenderingContext2D, x: number, y: number, t: number, semente: number, cor: string, sobe: boolean): void {
+  const r = gerador(semente);
+  for (let k = 0; k < 10; k++) {
+    const vida = ((t * 0.0016 + k / 10 + r()) % 1);
+    const dy = (sobe ? -1 : 1) * (70 + vida * 260);
+    const raio = 10 + vida * 34;
+    g.globalAlpha = (1 - vida) * 0.35;
+    g.fillStyle = cor;
+    g.beginPath();
+    g.arc(x + (r() - 0.5) * 40 * vida, y + dy, raio, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function cenaFoguetes(membros: MembroCena[]): Cena {
+  const n = membros.length;
+  const cores = [C.ouro, C.rosa, C.verde, '#FF6A2B', C.branco];
+  // Quem fica sem combustível primeiro é o último lugar; o campeão nunca apaga.
+  const foguetes: Foguete[] = membros.map((m, rank) => ({
+    m, rank,
+    x: n === 1 ? LARGURA / 2 : 170 + (rank * (LARGURA - 340)) / (n - 1),
+    cor: cores[rank % cores.length],
+    apaga: rank === 0 ? Infinity : CHEGADA - 900 - (rank - 1) * Math.min(1700, 6000 / Math.max(1, n - 1)),
+  }));
+  // Embaralha as pistas para a posição na tela não entregar o resultado.
+  const pistas = foguetes.map((f) => f.x);
+  const r = gerador(membros.reduce((a, m) => a + m.stats.total, 11));
+  for (let i = pistas.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pistas[i], pistas[j]] = [pistas[j], pistas[i]]; }
+  foguetes.forEach((f, i) => { f.x = pistas[i]; });
+
+  const espaco = n <= 1 ? 400 : (LARGURA - 340) / (n - 1);
+  const estrelas = Array.from({ length: 170 }, () => ({ x: r() * LARGURA, y: r() * ALTURA, z: 0.3 + r() * 0.9, tam: 1 + r() * 2.4 }));
+  const nuvens = Array.from({ length: 9 }, (_, i) => ({ x: r() * LARGURA, alt: 0.03 + i * 0.026 + r() * 0.01, larg: 180 + r() * 220 }));
+  const brilho = (alt: number) => limitar((alt - 0.14) / 0.22);
+
+  // Onde cada foguete está: voando junto com a câmera ou caindo depois de apagar.
+  function posicao(f: Foguete, t: number): { y: number; angulo: number; motor: number } {
+    const balanco = Math.sin(t * 0.0021 + f.rank * 1.9) * 22 + Math.sin(t * 0.0009 + f.rank) * 14;
+    const subida = t < IGNICAO ? 0 : 1;
+    if (f.apaga === Infinity && t > CHEGADA - 500) {
+      const dt = t - (CHEGADA - 500);
+      return { y: Y_PACK + balanco - dt * dt * 0.0032, angulo: 0, motor: 1.3 };
+    }
+    if (t < f.apaga) return { y: Y_PACK + balanco * subida, angulo: Math.sin(t * 0.003 + f.rank) * 0.04 * subida, motor: t < IGNICAO - 500 ? 0 : limitar((t - (IGNICAO - 500)) / 500) };
+    const dt = t - f.apaga;
+    const queda = 0.5 * 0.0011 * dt * dt + (altitude(t) - altitude(f.apaga)) * ESCALA - velocidade(f.apaga) * ESCALA * dt;
+    return { y: Y_PACK + Math.sin(f.apaga * 0.0021 + f.rank * 1.9) * 22 + queda, angulo: Math.min(Math.PI * 0.85, dt * 0.0014) * (f.x < LARGURA / 2 ? -1 : 1), motor: limitar(1 - dt / 220) };
+  }
+
+  return {
+    duracao: PODIO,
+    desenhar(g, t) {
+      const alt = altitude(t);
+      g.fillStyle = corDoCeu(alt);
+      g.fillRect(0, 0, LARGURA, ALTURA);
+
+      // Estrelas aparecem a partir da atmosfera, com profundidade.
+      const b = brilho(alt);
+      if (b > 0) {
+        g.fillStyle = C.branco;
+        for (const e of estrelas) {
+          const y = (e.y + alt * ESCALA * 0.18 * e.z) % ALTURA;
+          g.globalAlpha = b * (0.45 + 0.55 * Math.abs(Math.sin(t * 0.002 * e.z + e.x)));
+          g.fillRect(e.x, y, e.tam, e.tam);
+        }
+        g.globalAlpha = 1;
+      }
+
+      // Galáxia no fim da viagem.
+      const galaxia = limitar((alt - 0.78) / 0.2);
+      if (galaxia > 0) {
+        const gy = 330 + (1 - galaxia) * -500;
+        const neb = g.createRadialGradient(LARGURA / 2, gy, 10, LARGURA / 2, gy, 420);
+        neb.addColorStop(0, `rgba(255,200,255,${0.55 * galaxia})`);
+        neb.addColorStop(0.4, `rgba(109,59,242,${0.4 * galaxia})`);
+        neb.addColorStop(1, 'rgba(7,5,26,0)');
+        g.fillStyle = neb;
+        g.fillRect(0, 0, LARGURA, ALTURA);
+        const gr = gerador(5);
+        for (let k = 0; k < 420; k++) {
+          const braco = k % 2;
+          const d = gr() * 380;
+          const ang = d * 0.018 + braco * Math.PI + t * 0.00018 + (gr() - 0.5) * 0.5;
+          g.globalAlpha = galaxia * (1 - d / 420) * 0.9;
+          g.fillStyle = gr() > 0.8 ? C.ouro : C.branco;
+          g.fillRect(LARGURA / 2 + Math.cos(ang) * d, gy + Math.sin(ang) * d * 0.45, 2.4, 2.4);
+        }
+        g.globalAlpha = 1;
+      }
+
+      // Lua e Marte passando ao lado.
+      const corpoCeleste = (altCorpo: number, x: number, raio: number, desenho: (cx: number, cy: number) => void) => {
+        const cy = Y_PACK - 260 - (altCorpo - alt) * ESCALA * 0.5;
+        if (cy > -raio - 40 && cy < ALTURA + raio + 40) desenho(x, cy);
+      };
+      corpoCeleste(0.48, 830, 150, (cx, cy) => {
+        g.fillStyle = '#E9E6DA';
+        g.beginPath(); g.arc(cx, cy, 150, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#CFCABA';
+        [[-50, -30, 30], [40, 20, 22], [-10, 60, 18], [60, -60, 14], [-70, 50, 12]].forEach(([dx, dy, rr]) => { g.beginPath(); g.arc(cx + dx, cy + dy, rr, 0, Math.PI * 2); g.fill(); });
+      });
+      corpoCeleste(0.69, 230, 125, (cx, cy) => {
+        const grad = g.createRadialGradient(cx - 40, cy - 40, 10, cx, cy, 125);
+        grad.addColorStop(0, '#FF9A5C');
+        grad.addColorStop(1, '#B8401F');
+        g.fillStyle = grad;
+        g.beginPath(); g.arc(cx, cy, 125, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(120,30,10,0.35)';
+        g.lineWidth = 10;
+        [-40, 10, 55].forEach((dy) => { g.beginPath(); g.ellipse(cx, cy + dy, 110, 14, -0.15, 0, Math.PI * 2); g.stroke(); });
+      });
+
+      // Nuvens no começo.
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const nv of nuvens) {
+        const cy = Y_PACK + 60 - (nv.alt - alt) * ESCALA * 0.7;
+        if (cy < -80 || cy > ALTURA + 80) continue;
+        g.beginPath();
+        g.ellipse(nv.x, cy, nv.larg / 2, 34, 0, 0, Math.PI * 2);
+        g.ellipse(nv.x - nv.larg * 0.22, cy - 24, nv.larg * 0.22, 30, 0, 0, Math.PI * 2);
+        g.ellipse(nv.x + nv.larg * 0.18, cy - 18, nv.larg * 0.2, 26, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Chão e plataforma, que ficam para trás.
+      const chao = Y_PACK + 150 + alt * ESCALA;
+      if (chao < ALTURA + 40) {
+        g.fillStyle = '#2E7D4F';
+        g.fillRect(0, chao, LARGURA, ALTURA - chao + 40);
+        g.fillStyle = '#5A5F73';
+        foguetes.forEach((f) => g.fillRect(f.x - 60, chao - 12, 120, 14));
+      }
+
+      // Foguetes: primeiro os que caem (atrás), depois os que voam.
+      const estados = foguetes.map((f) => ({ f, ...posicao(f, t) }));
+      estados.sort((a, b2) => Number(t < b2.f.apaga) - Number(t < a.f.apaga));
+      for (const e of estados) {
+        if (e.y > ALTURA + 260 || e.y < -320) continue;
+        const caindo = t >= e.f.apaga;
+        if (t > IGNICAO - 400) fumaca(g, e.f.x, e.y, t, e.f.rank * 7 + 3, caindo ? '#9BA0B5' : '#FFFFFF', caindo);
+        desenharFoguete(g, e.f, e.f.x, e.y, e.angulo, e.motor, t);
+        if (!caindo) {
+          // Nome e combustível.
+          texto(g, nomeDe(e.f.m.stats), e.f.x, e.y + 196, 24, { alinhar: 'center', maxLarg: espaco - 18 });
+          const comb = e.f.apaga === Infinity ? 1 - 0.85 * limitar((t - IGNICAO) / (CHEGADA - IGNICAO)) : 1 - limitar((t - IGNICAO) / (e.f.apaga - IGNICAO));
+          g.fillStyle = 'rgba(255,255,255,0.25)';
+          g.fillRect(e.f.x + 74, e.y - 50, 12, 110);
+          g.fillStyle = comb < 0.25 ? C.rosa : C.verde;
+          g.fillRect(e.f.x + 74, e.y - 50 + 110 * (1 - comb), 12, 110 * comb);
+        }
+      }
+
+      // Contagem regressiva.
+      if (t < IGNICAO + 500) {
+        const passo = Math.floor(t / 400);
+        const rotulo = t < 1200 ? String(3 - passo) : 'Decolar!';
+        const p = t < 1200 ? (t % 400) / 400 : fase(t, 1200, 800);
+        const alfa = t < 1200 ? 1 : 1 - fase(t, 1500, 500);
+        g.save();
+        g.translate(LARGURA / 2, 520);
+        const esc = 1.35 - 0.35 * saida(Math.min(1, p * 2.2));
+        g.scale(esc, esc);
+        g.globalAlpha = alfa * 0.55;
+        g.fillStyle = C.tinta;
+        g.beginPath();
+        if (rotulo.length > 2) g.roundRect(-200, -110, 400, 140, 70);
+        else g.arc(0, -52, 128, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1;
+        texto(g, rotulo, 0, 0, rotulo.length > 2 ? 64 : 150, { alinhar: 'center', cor: C.ouro, alfa });
+        g.restore();
+      }
+
+      // Título e etapa atual.
+      g.save();
+      g.globalAlpha = fase(t, 100, 400);
+      g.fillStyle = 'rgba(21,21,43,0.55)';
+      g.beginPath(); g.roundRect(LARGURA / 2 - 300, 56, 600, 66, 33); g.fill();
+      g.restore();
+      texto(g, 'Corrida espacial do time', LARGURA / 2, 102, 40, { alinhar: 'center', alfa: fase(t, 100, 400) });
+      if (t > IGNICAO) {
+        const etapa = etapaDe(alt);
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.beginPath(); g.roundRect(LARGURA / 2 - 150, 138, 300, 58, 29); g.fill();
+        texto(g, etapa, LARGURA / 2, 178, 32, { alinhar: 'center', cor: C.ouro });
+      }
+
+      // Quem já ficou pelo caminho.
+      const caidos = foguetes.filter((f) => t >= f.apaga).sort((a, b2) => b2.rank - a.rank);
+      caidos.forEach((f, i) => {
+        const p = fase(t, f.apaga, 350);
+        const y = 250 + i * 54;
+        g.save();
+        g.globalAlpha = p;
+        g.fillStyle = 'rgba(0,0,0,0.4)';
+        g.beginPath(); g.roundRect(60, y - 36, 600, 48, 24); g.fill();
+        g.restore();
+        texto(g, `${f.rank + 1}º  ${nomeDe(f.m.stats)} ficou sem combustível em ${etapaDe(altitude(f.apaga))}`.replace('em Atmosfera', 'na Atmosfera').replace('em Lua', 'na Lua').replace('em Galáxia', 'na Galáxia').replace('em Céu', 'no Céu'), 84, y, 24, { alfa: p, maxLarg: 560 });
+      });
+
+      // Chegada: o campeão some para cima e a tela brilha.
+      if (t > CHEGADA - 200) {
+        const flash = fase(t, CHEGADA + 100, 250) - fase(t, CHEGADA + 400, 300);
+        texto(g, `${nomeDe(membros[0].stats)} chegou na galáxia!`, LARGURA / 2, 1160, 56, { alinhar: 'center', cor: C.ouro, alfa: fase(t, CHEGADA - 200, 300) });
+        if (flash > 0) {
+          g.fillStyle = `rgba(255,255,255,${flash})`;
+          g.fillRect(0, 0, LARGURA, ALTURA);
+        }
+      }
+      texto(g, 'commitei', 84, 1300, 34);
+    },
+  };
+}
+
+// Final do time: corrida de foguetes e, depois, o pódio.
+export function cenaTime(membros: MembroCena[]): Cena {
+  const corrida = cenaFoguetes(membros);
+  const podio = cenaPodioTime(membros);
+  return {
+    duracao: corrida.duracao + podio.duracao,
+    desenhar(g, t) {
+      if (t < corrida.duracao) { corrida.desenhar(g, t); return; }
+      podio.desenhar(g, t - corrida.duracao);
+      // Transição: o branco do flash se desfaz sobre o pódio.
+      const resto = 1 - fase(t, corrida.duracao, 450);
+      if (resto > 0) { g.fillStyle = `rgba(255,255,255,${resto})`; g.fillRect(0, 0, LARGURA, ALTURA); }
     },
   };
 }

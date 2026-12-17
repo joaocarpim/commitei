@@ -79,7 +79,11 @@ describe('time', () => {
     const lados = [bia, ana, caio].map((s) => ({ stats: s, avatar: null }));
     expect(ordenarTime(lados).map((l) => l.stats.usuario)[0]).toBe('ana');
     const cartoes = renderTime(lados);
-    expect(cartoes.map((c) => c.id)).toEqual(['time-capa', 'time-categorias', 'time-podio', 'time-tabela']);
+    const ids = cartoes.map((c) => c.id);
+    expect(ids[0]).toBe('time-capa');
+    expect(ids.slice(-3)).toEqual(['time-categorias', 'time-podio', 'time-tabela']);
+    expect(ids).toEqual(expect.arrayContaining(['time-numeros', 'time-fatias', 'time-relogio', 'time-meses', 'time-papeis']));
+    expect(new Set(ids).size).toBe(ids.length);
     expect(cartoes.at(-1)!.svg).toContain('@ana é o MVP do time');
     expect(renderTime(lados.slice(0, 1))).toEqual([]);
     validarSvg(cartoes.map((c) => c.svg));
