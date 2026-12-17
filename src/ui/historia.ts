@@ -1,4 +1,6 @@
 import type { Cartao } from '../core/tipos';
+import type { Reacao } from '../core/humor';
+import { mascoteSvg } from './mascote';
 import { ALTURA, LARGURA, type Cena } from './final';
 
 // Tela cheia: carregamento, cartões um por vez e a cena final animada com as ações no fim.
@@ -8,6 +10,9 @@ export interface ConteudoHistoria {
   cena: Cena;
   acoes: HTMLElement;
   rotulo: string;
+  /** Reação da estrela para cada cartão e para o final. */
+  reacoes?: Reacao[];
+  reacaoFinal?: Reacao;
 }
 
 export interface OpcoesHistoria {
@@ -108,6 +113,10 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
         <button type="button" class="botao fantasma pequeno" data-h="cancelar">Cancelar</button>
       </div>
     </div>
+    <div class="h-mascote" hidden>
+      <div class="h-m-figura"></div>
+      <p class="h-m-fala"></p>
+    </div>
     <div class="h-acoes" hidden></div>
     <div class="h-controles">
       <button type="button" class="botao fantasma" data-h="pausar">Pausar</button>
@@ -122,6 +131,24 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
   const barras = $<HTMLElement>('.h-barras');
   const carregar = $<HTMLElement>('.h-carregando');
   const acoes = $<HTMLElement>('.h-acoes');
+  const mascote = $<HTMLElement>('.h-mascote');
+  const figura = $<HTMLElement>('.h-m-figura');
+  const fala = $<HTMLElement>('.h-m-fala');
+  let humorAtual = '';
+  function reagir(reacao: Reacao | undefined): void {
+    mascote.hidden = !reacao;
+    if (!reacao) return;
+    fala.textContent = reacao.fala;
+    if (reacao.humor !== humorAtual) {
+      humorAtual = reacao.humor;
+      figura.innerHTML = mascoteSvg(reacao.humor, 'h');
+      figura.dataset.humor = reacao.humor;
+    }
+    // Pulinho a cada cartão, mesmo quando o humor se repete.
+    mascote.classList.remove('reagiu');
+    void mascote.offsetWidth;
+    mascote.classList.add('reagiu');
+  }
   const botao = (nome: string): HTMLButtonElement => $<HTMLButtonElement>(`[data-h="${nome}"]`);
   const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -165,11 +192,13 @@ export function criarHistoria(o: OpcoesHistoria): Historia {
       palco.innerHTML = `<div class="h-cartao h-cena${reduzir ? '' : ' entrar'}"><canvas width="${LARGURA}" height="${ALTURA}" aria-label="Animação final: ${conteudo.rotulo}"></canvas></div>`;
       canvas = palco.querySelector('canvas');
       acoes.replaceChildren(conteudo.acoes);
+      reagir(conteudo.reacaoFinal);
     } else {
       canvas = null;
       const c = conteudo.cartoes[i];
       palco.innerHTML = `<div class="h-cartao${reduzir ? '' : ' entrar'}" role="img" aria-label="Cartão ${i + 1} de ${conteudo.cartoes.length}: ${c.titulo}">${c.svg}</div>`;
       if (!reduzir) animarCartao(palco.firstElementChild as HTMLElement);
+      reagir(conteudo.reacoes?.[i]);
     }
     barrasHtml();
   }

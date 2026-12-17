@@ -1,6 +1,7 @@
 import './estilo.css';
 import { calcular } from './core/stats';
 import { analisarProjetos, reposDaApi } from './core/projetos';
+import { reacaoDoFinal, reacoes, type Contexto } from './core/humor';
 import { commitsDeDemonstracao, projetosDeDemonstracao } from './core/demo';
 import { renderCartoes } from './core/render';
 import { renderVersus } from './core/versus';
@@ -448,7 +449,10 @@ function montarAcoes(a: Analise): HTMLElement {
 }
 
 function conteudoDe(a: Analise): ConteudoHistoria {
-  return { cartoes: a.cartoes, cena: a.cena, acoes: montarAcoes(a), rotulo: a.rotulo };
+  const ctx: Contexto = a.tipo === 'versus' && a.rival
+    ? { tipo: 'versus', a: a.stats, b: a.rival }
+    : a.tipo === 'time' && a.membros ? { tipo: 'time', membros: a.membros } : { tipo: 'perfil', stats: a.stats };
+  return { cartoes: a.cartoes, cena: a.cena, acoes: montarAcoes(a), rotulo: a.rotulo, reacoes: reacoes(a.cartoes, ctx), reacaoFinal: reacaoDoFinal(ctx) };
 }
 
 function apresentar(a: Analise): void {

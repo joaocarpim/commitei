@@ -154,7 +154,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .revelar.visivel { opacity: 1; transform: none; }
 
 /* Modo história */
-.historia { position: fixed; inset: 0; z-index: 80; background: rgba(6, 6, 20, 0.97); backdrop-filter: blur(6px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; padding: 14px clamp(10px, 3vw, 28px) 16px; }
+.historia { position: fixed; inset: 0; z-index: 80; background: rgba(6, 6, 20, 0.97); backdrop-filter: blur(6px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; padding: 14px clamp(10px, 3vw, 28px) 16px; }
 .historia[hidden] { display: none; }
 .h-barras { display: flex; gap: 5px; max-width: 560px; width: 100%; margin: 0 auto 12px; }
 .h-barra { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
@@ -499,3 +499,38 @@ body.travado .progresso-rolagem { display: none; }
 .arena-foto img { position: absolute; inset: 0; }
 .arena-foto img:not([hidden]) + span { visibility: hidden; }
 
+
+
+/* ---------- Estrela que reage a cada cartão ---------- */
+.h-mascote { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; min-height: 0; }
+.h-mascote[hidden], .historia.com-acoes .h-mascote, .historia.esperando .h-mascote { display: none; }
+.h-m-figura { width: clamp(52px, 7vh, 78px); aspect-ratio: 1; flex: 0 0 auto; display: grid; place-items: center; }
+.h-m-figura[data-humor='lendario'] { width: clamp(68px, 9.2vh, 102px); aspect-ratio: 1.3; }
+.h-m-figura svg { width: 100%; height: 100%; overflow: visible; }
+.h-m-fala { position: relative; margin: 0; max-width: min(420px, 62vw); background: var(--papel); color: #15152B; font-weight: 800; font-size: clamp(14px, 1.9vh, 17px); line-height: 1.3; padding: 9px 14px; border-radius: 16px; }
+.h-m-fala::before { content: ''; position: absolute; left: -7px; top: 50%; width: 14px; height: 14px; background: var(--papel); transform: translateY(-50%) rotate(45deg); border-radius: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .h-mascote.reagiu .h-m-figura { animation: m-pulo 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .h-mascote.reagiu .h-m-fala { animation: m-fala 0.35s ease-out; }
+  .m-lagrima { animation: m-lagrima 1.1s ease-in infinite; }
+  .m-lagrima.l2 { animation-delay: 0.45s; }
+  .m-vapor circle { animation: m-vapor 1.2s ease-out infinite; }
+  .m-vapor circle:nth-child(2) { animation-delay: 0.5s; }
+  .m-raiva .m-corpo { animation: m-tremer 0.18s linear infinite; transform-origin: 100px 100px; }
+  .m-brilhos path { animation: m-brilho 1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .m-triste .m-corpo { animation: m-murcha 2.6s ease-in-out infinite; transform-origin: 100px 170px; }
+  .m-lendario .m-carro { animation: m-carro-entra 0.7s cubic-bezier(0.2, 1.2, 0.4, 1), m-quica 0.5s ease-in-out 0.7s infinite alternate; }
+  .m-lendario .m-vento path { animation: m-vento 0.6s linear infinite; }
+  .m-lendario .m-vento path:nth-child(2) { animation-delay: 0.2s; }
+  .m-lendario .m-vento path:nth-child(3) { animation-delay: 0.4s; }
+}
+@keyframes m-pulo { 0% { transform: translateY(8px) scale(0.85); } 60% { transform: translateY(-6px) scale(1.06); } 100% { transform: none; } }
+@keyframes m-fala { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes m-lagrima { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
+@keyframes m-vapor { 0% { transform: translateY(10px) scale(0.6); opacity: 0.9; } 100% { transform: translateY(-14px) scale(1.4); opacity: 0; } }
+@keyframes m-tremer { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1.5px) rotate(-1deg); } 75% { transform: translateX(1.5px) rotate(1deg); } }
+@keyframes m-brilho { from { transform: scale(0.6) rotate(0deg); opacity: 0.5; } to { transform: scale(1.2) rotate(30deg); opacity: 1; } }
+@keyframes m-murcha { 0%, 100% { transform: none; } 50% { transform: scaleY(0.95) translateY(2px); } }
+@keyframes m-carro-entra { from { transform: translateX(-120px); } to { transform: none; } }
+@keyframes m-quica { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+@keyframes m-vento { from { transform: translateX(14px); opacity: 0; } 40% { opacity: 0.7; } to { transform: translateX(-24px); opacity: 0; } }

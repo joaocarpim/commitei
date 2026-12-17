@@ -113,6 +113,7 @@ O site funciona sozinho, direto na API do GitHub. Com o servidor na Vercel ligad
 - **Selo para o README:** `/selo/usuario` gera um cartão SVG para colar no perfil do GitHub (o botão **Selo para o README** já copia o Markdown).
 - **Cache compartilhado:** cada perfil é buscado uma vez a cada 6 horas e fica pronto para todo mundo.
 - **Projetos do ano:** a obra-prima, o canteiro de obras (obra parada, alguém começou e abandonou, a fênix, o bombeiro, o cemitério, o projeto coruja) e a stack de amor e ódio, tudo com repositórios públicos.
+- **A estrela reage:** na história, a estrela do commitei comenta cada cartão do perfil, do duelo e do squad, chorando, triste, com raiva, feliz, muito feliz ou, na expressão máxima, de óculos escuros dirigindo um conversível.
 - **Corrida espacial:** no fim do duelo e do squad, cada pessoa voa num foguete pelo céu, atmosfera, Lua, Marte e galáxia; quem tem menos pontos fica sem combustível primeiro e cai, e o último foguete abre o pódio.
 - **Comunidade:** posição em relação a quem já usou o commitei (precisa do Redis).
 
