@@ -547,3 +547,7 @@ body.travado .progresso-rolagem { display: none; }
 /* Esteira: espaço reservado antes de montar (sem pulo de layout) e pausa também pelo teclado. */
 .esteira-faixa { min-height: 275px; }
 .esteira:focus-within .esteira-faixa, .esteira:focus .esteira-faixa { animation-play-state: paused; }
+/* Fotos de perfil: sempre um círculo perfeito; a foto cobre o círculo e as iniciais só aparecem sem foto. */
+.arena-foto { flex: 0 0 auto; height: auto; overflow: hidden; }
+.arena-foto img { position: absolute; inset: 0; }
+.arena-foto img:not([hidden]) + span { visibility: hidden; }
